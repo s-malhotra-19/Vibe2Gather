@@ -1,0 +1,89 @@
+import { MessageSquare, Send } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { formatClockTime, getGenreMeta } from '../constants/genres.js';
+
+export function ChatPanel({ genre, messages, youId, onSendMessage }) {
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const endRef = useRef(null);
+  const genreMeta = getGenreMeta(genre);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages.length]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const trimmed = draft.trim();
+    if (!trimmed || sending) return;
+    setSending(true);
+    setDraft('');
+    const res = await onSendMessage(trimmed);
+    if (!res?.ok) {
+      setDraft(trimmed);
+    }
+    setSending(false);
+  };
+
+  return (
+    <section className="chat-panel" data-genre={genre} aria-label="Live party chat">
+      <div className="chat-header">
+        <h2 className="chat-title">
+          <MessageSquare size={17} style={{ color: 'var(--theme-accent)' }} />
+          Live Chat
+        </h2>
+        <span className="chat-theme-tag">{genreMeta.label} Theme</span>
+      </div>
+
+      <div className="chat-messages">
+        {messages.length === 0 ? (
+          <div className="chat-system">Say hello to start the party chat.</div>
+        ) : (
+          messages.map((msg) => {
+            if (msg.type === 'system') {
+              return (
+                <div key={msg.id} className="chat-system">
+                  {msg.body}
+                </div>
+              );
+            }
+            const isSelf = msg.participantId && msg.participantId === youId;
+            return (
+              <div key={msg.id} className={`chat-bubble-wrap ${isSelf ? 'self' : ''}`}>
+                <div className="chat-sender-row">
+                  <strong style={{ color: 'var(--theme-accent)', fontWeight: 600 }}>
+                    {isSelf ? 'You' : msg.senderName}
+                    {msg.senderRole === 'host' ? ' · Host' : ''}
+                  </strong>
+                  <span>{formatClockTime(msg.createdAtMs)}</span>
+                </div>
+                <div className="chat-bubble">{msg.body}</div>
+              </div>
+            );
+          })
+        )}
+        <div ref={endRef} />
+      </div>
+
+      <form className="chat-form" onSubmit={handleSubmit}>
+        <input
+          type="text"
+          className="chat-input"
+          placeholder={`Message the ${genreMeta.label.toLowerCase()} room…`}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          maxLength={500}
+        />
+        <button
+          type="submit"
+          className="chat-send-btn"
+          disabled={!draft.trim() || sending}
+          aria-label="Send message"
+          title="Send message"
+        >
+          <Send size={16} />
+        </button>
+      </form>
+    </section>
+  );
+}

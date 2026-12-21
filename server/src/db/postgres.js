@@ -1,0 +1,483 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+
+const { Pool } = pg;
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function mapRoom(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    roomCode: row.room_code,
+    inviteToken: row.invite_token,
+    name: row.name,
+    hostParticipantId: row.host_participant_id,
+    genre: row.genre,
+    playbackStatus: row.playback_status,
+    currentQueueItemId: row.current_queue_item_id,
+    currentVideoId: row.current_video_id,
+    currentTitle: row.current_title,
+    currentChannel: row.current_channel,
+    currentThumbnail: row.current_thumbnail,
+    currentDurationSec: Number(row.current_duration_sec || 0),
+    playbackPositionSec: Number(row.playback_position_sec || 0),
+    playbackUpdatedAtMs: Number(row.playback_updated_at_ms || 0),
+    playbackVersion: Number(row.playback_version || 0),
+    createdAtMs: Number(row.created_at_ms || 0),
+    lastActivityAtMs: Number(row.last_activity_at_ms || 0)
+  };
+}
+
+function mapParticipant(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    roomId: row.room_id,
+    displayName: row.display_name,
+    role: row.role,
+    tokenHash: row.token_hash,
+    avatarColor: row.avatar_color,
+    connectionState: row.connection_state,
+    playerState: row.player_state,
+    socketId: row.socket_id,
+    joinedAtMs: Number(row.joined_at_ms || 0),
+    lastSeenAtMs: Number(row.last_seen_at_ms || 0)
+  };
+}
+
+function mapQueueItem(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    roomId: row.room_id,
+    videoId: row.video_id,
+    title: row.title,
+    channelTitle: row.channel_title,
+    thumbnailUrl: row.thumbnail_url,
+    durationSec: Number(row.duration_sec || 0),
+    position: Number(row.position || 0),
+    addedByName: row.added_by_name,
+    source: row.source,
+    createdAtMs: Number(row.created_at_ms || 0)
+  };
+}
+
+function mapMessage(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    roomId: row.room_id,
+    participantId: row.participant_id,
+    senderName: row.sender_name,
+    senderRole: row.sender_role,
+    type: row.type,
+    body: row.body,
+    genreAtSend: row.genre_at_send,
+    createdAtMs: Number(row.created_at_ms || 0)
+  };
+}
+
+export async function createPostgresDb(connectionString) {
+  const pool = new Pool({
+    connectionString,
+    ssl: connectionString.includes('localhost') || connectionString.includes('127.0.0.1')
+      ? false
+      : { rejectUnauthorized: false }
+  });
+
+  const schemaSql = fs.readFileSync(path.join(__dirname, 'schema.postgres.sql'), 'utf8');
+  await pool.query(schemaSql);
+
+  return {
+    dialect: 'postgres',
+
+    async close() {
+      await pool.end();
+    },
+
+    async createRoom(room) {
+      const { rows } = await pool.query(
+        `
+        INSERT INTO rooms (
+          id, room_code, invite_token, name, host_participant_id, genre,
+          playback_status, current_queue_item_id, current_video_id, current_title,
+          current_channel, current_thumbnail, current_duration_sec,
+          playback_position_sec, playback_updated_at_ms, playback_version,
+          created_at_ms, last_activity_at_ms
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+        RETURNING *
+        `,
+        [
+          room.id,
+          room.roomCode,
+          room.inviteToken,
+          room.name,
+          room.hostParticipantId ?? null,
+          room.genre,
+          room.playbackStatus,
+          room.currentQueueItemId ?? null,
+          room.currentVideoId ?? null,
+          room.currentTitle ?? null,
+          room.currentChannel ?? null,
+          room.currentThumbnail ?? null,
+          room.currentDurationSec ?? 0,
+          room.playbackPositionSec ?? 0,
+          room.playbackUpdatedAtMs,
+          room.playbackVersion ?? 0,
+          room.createdAtMs,
+          room.lastActivityAtMs
+        ]
+      );
+      return mapRoom(rows[0]);
+    },
+
+    async getRoomById(id) {
+      const { rows } = await pool.query('SELECT * FROM rooms WHERE id = $1', [id]);
+      return mapRoom(rows[0]);
+    },
+
+    async getRoomByInviteToken(inviteToken) {
+      const { rows } = await pool.query('SELECT * FROM rooms WHERE invite_token = $1', [
+        inviteToken
+      ]);
+      return mapRoom(rows[0]);
+    },
+
+    async getRoomByCode(roomCode) {
+      const { rows } = await pool.query('SELECT * FROM rooms WHERE room_code = $1', [roomCode]);
+      return mapRoom(rows[0]);
+    },
+
+    async updateRoom(roomId, fields) {
+      const columnMap = {
+        hostParticipantId: 'host_participant_id',
+        genre: 'genre',
+        playbackStatus: 'playback_status',
+        currentQueueItemId: 'current_queue_item_id',
+        currentVideoId: 'current_video_id',
+        currentTitle: 'current_title',
+        currentChannel: 'current_channel',
+        currentThumbnail: 'current_thumbnail',
+        currentDurationSec: 'current_duration_sec',
+        playbackPositionSec: 'playback_position_sec',
+        playbackUpdatedAtMs: 'playback_updated_at_ms',
+        playbackVersion: 'playback_version',
+        lastActivityAtMs: 'last_activity_at_ms'
+      };
+      const sets = [];
+      const values = [];
+      let idx = 1;
+      for (const [key, value] of Object.entries(fields)) {
+        if (columnMap[key]) {
+          sets.push(`${columnMap[key]} = $${idx}`);
+          values.push(value ?? null);
+          idx += 1;
+        }
+      }
+      if (!sets.length) return this.getRoomById(roomId);
+      values.push(roomId);
+      const { rows } = await pool.query(
+        `UPDATE rooms SET ${sets.join(', ')} WHERE id = $${idx} RETURNING *`,
+        values
+      );
+      return mapRoom(rows[0]);
+    },
+
+    async deleteStaleRooms(cutoffMs) {
+      const result = await pool.query(
+        `
+        DELETE FROM rooms
+        WHERE last_activity_at_ms < $1
+          AND NOT EXISTS (
+            SELECT 1 FROM participants p
+            WHERE p.room_id = rooms.id AND p.connection_state = 'online'
+          )
+        `,
+        [cutoffMs]
+      );
+      return Number(result.rowCount || 0);
+    },
+
+    async createParticipant(participant) {
+      const { rows } = await pool.query(
+        `
+        INSERT INTO participants (
+          id, room_id, display_name, role, token_hash, avatar_color,
+          connection_state, player_state, socket_id, joined_at_ms, last_seen_at_ms
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+        RETURNING *
+        `,
+        [
+          participant.id,
+          participant.roomId,
+          participant.displayName,
+          participant.role,
+          participant.tokenHash,
+          participant.avatarColor,
+          participant.connectionState,
+          participant.playerState,
+          participant.socketId ?? null,
+          participant.joinedAtMs,
+          participant.lastSeenAtMs
+        ]
+      );
+      return mapParticipant(rows[0]);
+    },
+
+    async getParticipantByTokenHash(tokenHash) {
+      const { rows } = await pool.query('SELECT * FROM participants WHERE token_hash = $1', [
+        tokenHash
+      ]);
+      return mapParticipant(rows[0]);
+    },
+
+    async getParticipantById(id) {
+      const { rows } = await pool.query('SELECT * FROM participants WHERE id = $1', [id]);
+      return mapParticipant(rows[0]);
+    },
+
+    async listActiveParticipants(roomId, reconnectGraceMs = 5 * 60 * 1000) {
+      const cutoff = Date.now() - reconnectGraceMs;
+      const { rows } = await pool.query(
+        `
+        SELECT * FROM participants
+        WHERE room_id = $1
+          AND (
+            connection_state = 'online'
+            OR (connection_state = 'reconnecting' AND last_seen_at_ms >= $2)
+            OR (role = 'host' AND connection_state != 'left')
+          )
+        ORDER BY CASE WHEN role = 'host' THEN 0 ELSE 1 END, joined_at_ms ASC
+        `,
+        [roomId, cutoff]
+      );
+      return rows.map(mapParticipant);
+    },
+
+    async countOccupiedSeats(roomId, reconnectGraceMs = 2 * 60 * 1000) {
+      const cutoff = Date.now() - reconnectGraceMs;
+      const { rows } = await pool.query(
+        `
+        SELECT COUNT(*)::int AS cnt FROM participants
+        WHERE room_id = $1
+          AND (
+            connection_state = 'online'
+            OR (connection_state = 'reconnecting' AND last_seen_at_ms >= $2)
+            OR (role = 'host' AND connection_state != 'left')
+          )
+        `,
+        [roomId, cutoff]
+      );
+      return Number(rows[0]?.cnt || 0);
+    },
+
+    async updateParticipant(participantId, fields) {
+      const columnMap = {
+        displayName: 'display_name',
+        connectionState: 'connection_state',
+        playerState: 'player_state',
+        socketId: 'socket_id',
+        lastSeenAtMs: 'last_seen_at_ms'
+      };
+      const sets = [];
+      const values = [];
+      let idx = 1;
+      for (const [key, value] of Object.entries(fields)) {
+        if (columnMap[key]) {
+          sets.push(`${columnMap[key]} = $${idx}`);
+          values.push(value ?? null);
+          idx += 1;
+        }
+      }
+      if (!sets.length) return this.getParticipantById(participantId);
+      values.push(participantId);
+      const { rows } = await pool.query(
+        `UPDATE participants SET ${sets.join(', ')} WHERE id = $${idx} RETURNING *`,
+        values
+      );
+      return mapParticipant(rows[0]);
+    },
+
+    async markAllParticipantsReconnecting(nowMs) {
+      await pool.query(
+        `
+        UPDATE participants
+        SET connection_state = 'reconnecting', socket_id = NULL, last_seen_at_ms = $1
+        WHERE connection_state = 'online'
+        `,
+        [nowMs]
+      );
+    },
+
+    async listQueue(roomId) {
+      const { rows } = await pool.query(
+        'SELECT * FROM queue_items WHERE room_id = $1 ORDER BY position ASC, created_at_ms ASC',
+        [roomId]
+      );
+      return rows.map(mapQueueItem);
+    },
+
+    async getQueueItem(roomId, queueItemId) {
+      const { rows } = await pool.query(
+        'SELECT * FROM queue_items WHERE room_id = $1 AND id = $2',
+        [roomId, queueItemId]
+      );
+      return mapQueueItem(rows[0]);
+    },
+
+    async addQueueItems(roomId, items) {
+      if (!items.length) return this.listQueue(roomId);
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const { rows } = await client.query(
+          'SELECT COALESCE(MAX(position), -1)::int AS max_pos FROM queue_items WHERE room_id = $1',
+          [roomId]
+        );
+        let nextPos = Number(rows[0]?.max_pos ?? -1) + 1;
+        for (const item of items) {
+          await client.query(
+            `
+            INSERT INTO queue_items (
+              id, room_id, video_id, title, channel_title, thumbnail_url,
+              duration_sec, position, added_by_name, source, created_at_ms
+            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+            `,
+            [
+              item.id,
+              roomId,
+              item.videoId,
+              item.title,
+              item.channelTitle,
+              item.thumbnailUrl,
+              item.durationSec,
+              nextPos,
+              item.addedByName,
+              item.source,
+              item.createdAtMs
+            ]
+          );
+          nextPos += 1;
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+      return this.listQueue(roomId);
+    },
+
+    async removeQueueItem(roomId, queueItemId) {
+      await pool.query('DELETE FROM queue_items WHERE room_id = $1 AND id = $2', [
+        roomId,
+        queueItemId
+      ]);
+      const remaining = await this.listQueue(roomId);
+      await this.reorderQueue(roomId, remaining.map((item) => item.id));
+      return this.listQueue(roomId);
+    },
+
+    async reorderQueue(roomId, orderedIds) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        for (let idx = 0; idx < orderedIds.length; idx += 1) {
+          await client.query(
+            'UPDATE queue_items SET position = $1 WHERE room_id = $2 AND id = $3',
+            [idx, roomId, orderedIds[idx]]
+          );
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+      return this.listQueue(roomId);
+    },
+
+    async clearQueue(roomId) {
+      await pool.query('DELETE FROM queue_items WHERE room_id = $1', [roomId]);
+      return [];
+    },
+
+    async addChatMessage(message) {
+      const { rows } = await pool.query(
+        `
+        INSERT INTO chat_messages (
+          id, room_id, participant_id, sender_name, sender_role,
+          type, body, genre_at_send, created_at_ms
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+        RETURNING *
+        `,
+        [
+          message.id,
+          message.roomId,
+          message.participantId ?? null,
+          message.senderName,
+          message.senderRole,
+          message.type,
+          message.body,
+          message.genreAtSend,
+          message.createdAtMs
+        ]
+      );
+      return mapMessage(rows[0]);
+    },
+
+    async listChatMessages(roomId, limit = 150) {
+      const { rows } = await pool.query(
+        `
+        SELECT * FROM (
+          SELECT * FROM chat_messages
+          WHERE room_id = $1
+          ORDER BY created_at_ms DESC
+          LIMIT $2
+        ) sub
+        ORDER BY created_at_ms ASC
+        `,
+        [roomId, limit]
+      );
+      return rows.map(mapMessage);
+    },
+
+    async getCache(key, nowMs = Date.now()) {
+      const { rows } = await pool.query(
+        'SELECT payload_json, expires_at_ms FROM youtube_cache WHERE cache_key = $1',
+        [key]
+      );
+      if (!rows.length) return null;
+      if (Number(rows[0].expires_at_ms) <= nowMs) {
+        await pool.query('DELETE FROM youtube_cache WHERE cache_key = $1', [key]);
+        return null;
+      }
+      try {
+        return JSON.parse(rows[0].payload_json);
+      } catch {
+        return null;
+      }
+    },
+
+    async setCache(key, payload, expiresAtMs) {
+      await pool.query(
+        `
+        INSERT INTO youtube_cache (cache_key, payload_json, expires_at_ms)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (cache_key) DO UPDATE SET
+          payload_json = EXCLUDED.payload_json,
+          expires_at_ms = EXCLUDED.expires_at_ms
+        `,
+        [key, JSON.stringify(payload), expiresAtMs]
+      );
+    },
+
+    async pruneExpiredCache(nowMs = Date.now()) {
+      await pool.query('DELETE FROM youtube_cache WHERE expires_at_ms <= $1', [nowMs]);
+    }
+  };
+}
