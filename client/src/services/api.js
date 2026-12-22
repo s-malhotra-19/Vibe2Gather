@@ -1,3 +1,5 @@
+import { getBrowserClientId } from './storage.js';
+
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
 export class ApiError extends Error {
@@ -9,7 +11,10 @@ export class ApiError extends Error {
 }
 
 async function request(path, { method = 'GET', body, token } = {}) {
-  const headers = { Accept: 'application/json' };
+  const headers = {
+    Accept: 'application/json',
+    'X-Client-Id': getBrowserClientId()
+  };
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
@@ -48,13 +53,16 @@ export const api = {
   getHealth: () => request('/api/health'),
   getGenres: () => request('/api/genres'),
   createRoom: ({ displayName, roomName, genre }) =>
-    request('/api/rooms', { method: 'POST', body: { displayName, roomName, genre } }),
+    request('/api/rooms', {
+      method: 'POST',
+      body: { displayName, roomName, genre, clientId: getBrowserClientId() }
+    }),
   lookupRoom: (identifier) =>
     request(`/api/rooms/lookup/${encodeURIComponent(identifier)}`),
   joinRoom: (inviteToken, displayName) =>
     request(`/api/rooms/${encodeURIComponent(inviteToken)}/join`, {
       method: 'POST',
-      body: { displayName }
+      body: { displayName, clientId: getBrowserClientId() }
     }),
   getRoomState: (inviteToken, token) =>
     request(`/api/rooms/${encodeURIComponent(inviteToken)}/state`, { token }),

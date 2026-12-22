@@ -2,10 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../services/api.js';
 import { createRoomSocket, emitWithAck, syncClockOffset } from '../services/socket.js';
 
+function createActionId() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
 export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
   const socketRef = useRef(null);
   const onInvalidRef = useRef(onSessionInvalid);
   const onToastRef = useRef(onToast);
+  const playbackVersionRef = useRef(0);
 
   onInvalidRef.current = onSessionInvalid;
   onToastRef.current = onToast;
@@ -20,24 +25,38 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
   const [queue, setQueue] = useState([]);
   const [playback, setPlayback] = useState(null);
   const [messages, setMessages] = useState([]);
+  const [reactions, setReactions] = useState([]);
   const [youtubeConfigured, setYoutubeConfigured] = useState(true);
 
   const [recommendations, setRecommendations] = useState([]);
   const [recsLoading, setRecsLoading] = useState(false);
   const [recsError, setRecsError] = useState(null);
 
-  const applySnapshot = useCallback((snapshot) => {
-    setRoom(snapshot.room);
-    setYou(snapshot.you);
-    setParticipants(snapshot.participants || []);
-    setQueue(snapshot.queue || []);
-    setPlayback(snapshot.playback || null);
-    setMessages(snapshot.messages || []);
-    setYoutubeConfigured(Boolean(snapshot.youtubeConfigured));
-    if (snapshot.playback?.serverNowMs) {
-      setServerOffsetMs(snapshot.playback.serverNowMs - Date.now());
+  const applyPlaybackIfNewer = useCallback((nextPlayback, force = false) => {
+    if (!nextPlayback) return;
+    const nextVersion = Number(nextPlayback.version || 0);
+    if (!force && nextVersion > 0 && nextVersion < playbackVersionRef.current) {
+      return;
+    }
+    playbackVersionRef.current = Math.max(playbackVersionRef.current, nextVersion);
+    setPlayback(nextPlayback);
+    if (nextPlayback.serverNowMs) {
+      setServerOffsetMs(nextPlayback.serverNowMs - Date.now());
     }
   }, []);
+
+  const applySnapshot = useCallback(
+    (snapshot) => {
+      setRoom(snapshot.room);
+      setYou(snapshot.you);
+      setParticipants(snapshot.participants || []);
+      setQueue(snapshot.queue || []);
+      applyPlaybackIfNewer(snapshot.playback || null, true);
+      setMessages(snapshot.messages || []);
+      setYoutubeConfigured(Boolean(snapshot.youtubeConfigured));
+    },
+    [applyPlaybackIfNewer]
+  );
 
   const fetchRecommendations = useCallback(
     async (genreId, refresh = false) => {
@@ -62,6 +81,19 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
     [inviteToken, session?.participantToken, session?.role]
   );
 
+  const emitAction = useCallback(async (eventName, payload = {}) => {
+    const socket = socketRef.current;
+    if (!socket || !socket.connected) {
+      onToastRef.current?.('Reconnecting to server. Please try again in a second.', 'error');
+      return { ok: false };
+    }
+    const res = await emitWithAck(socket, eventName, payload);
+    if (!res.ok && res.error?.message) {
+      onToastRef.current?.(res.error.message, 'error');
+    }
+    return res;
+  }, []);
+
   // Manage Socket.IO connection & real-time events
   useEffect(() => {
     if (!inviteToken || !session?.participantToken) return undefined;
@@ -76,7 +108,11 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
         participantToken: session.participantToken
       });
       if (!ack.ok) {
-        if (ack.error?.code === 'INVALID_SESSION' || ack.error?.code === 'ROOM_NOT_FOUND') {
+        if (
+          ack.error?.code === 'INVALID_SESSION' ||
+          ack.error?.code === 'SESSION_EXPIRED' ||
+          ack.error?.code === 'ROOM_NOT_FOUND'
+        ) {
           onInvalidRef.current?.(ack.error.message);
           return;
         }
@@ -109,6 +145,7 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
     });
 
     socket.on('user-joined', ({ participant }) => {
+      if (!participant) return;
       setParticipants((prev) => {
         if (prev.some((p) => p.id === participant.id)) {
           return prev.map((p) => (p.id === participant.id ? participant : p));
@@ -117,11 +154,20 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
       });
     });
 
-    socket.on('user-left', ({ participant }) => {
-      setParticipants((prev) => prev.filter((p) => p.id !== participant.id));
+    socket.on('user-left', ({ participant, participants: nextList }) => {
+      if (Array.isArray(nextList)) {
+        setParticipants(nextList);
+      } else if (participant) {
+        setParticipants((prev) => prev.filter((p) => p.id !== participant.id));
+      }
+      // If another tab for THIS same session clicked Leave, exit cleanly
+      if (participant?.id && participant.id === session.participantId) {
+        onInvalidRef.current?.('You left this room from another tab.');
+      }
     });
 
     socket.on('participant-updated', ({ participant }) => {
+      if (!participant) return;
       setParticipants((prev) => {
         if (prev.some((p) => p.id === participant.id)) {
           return prev.map((p) => (p.id === participant.id ? participant : p));
@@ -131,7 +177,7 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
     });
 
     socket.on('playback-update', ({ playback: nextPlayback }) => {
-      setPlayback(nextPlayback);
+      applyPlaybackIfNewer(nextPlayback);
     });
 
     socket.on('queue-updated', ({ queue: nextQueue }) => {
@@ -154,6 +200,33 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
       if (genre) {
         setRoom((prev) => (prev ? { ...prev, genre } : prev));
       }
+    });
+
+    socket.on('room-notice', (notice) => {
+      if (!notice?.text) return;
+      if (notice.kind === 'remove' && notice.undoToken) {
+        onToastRef.current?.(notice.text, 'info', {
+          durationMs: 10000,
+          actionLabel: 'Undo',
+          onAction: () => {
+            emitAction('queue-undo-remove', { undoToken: notice.undoToken });
+          }
+        });
+      } else {
+        onToastRef.current?.(notice.text, 'info', { durationMs: 3200 });
+      }
+    });
+
+    socket.on('reaction', (reaction) => {
+      if (!reaction?.emoji) return;
+      const item = {
+        ...reaction,
+        leftPct: 12 + Math.floor(Math.random() * 68)
+      };
+      setReactions((prev) => [...prev.slice(-10), item]);
+      setTimeout(() => {
+        setReactions((prev) => prev.filter((r) => r.id !== item.id));
+      }, 2500);
     });
 
     socket.on('chat-message', ({ message }) => {
@@ -187,21 +260,14 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [inviteToken, session?.participantToken, applySnapshot]);
-
-  // Helper to emit socket action with toast error reporting
-  const emitAction = useCallback(async (eventName, payload = {}) => {
-    const socket = socketRef.current;
-    if (!socket || !socket.connected) {
-      onToastRef.current?.('Reconnecting to server. Please try again in a second.', 'error');
-      return { ok: false };
-    }
-    const res = await emitWithAck(socket, eventName, payload);
-    if (!res.ok && res.error?.message) {
-      onToastRef.current?.(res.error.message, 'error');
-    }
-    return res;
-  }, []);
+  }, [
+    inviteToken,
+    session?.participantToken,
+    session?.participantId,
+    applySnapshot,
+    applyPlaybackIfNewer,
+    emitAction
+  ]);
 
   const reportPlayerState = useCallback((state) => {
     if (socketRef.current?.connected) {
@@ -227,6 +293,7 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
     queue,
     playback,
     messages,
+    reactions,
     youtubeConfigured,
     recommendations,
     recsLoading,
@@ -235,22 +302,27 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
     reportPlayerState,
     resyncClock,
     actions: {
-      play: (queueItemId = null) => emitAction('play-song', { queueItemId }),
-      pause: (positionSec = null) => emitAction('pause-song', { positionSec }),
+      play: (queueItemId = null) =>
+        emitAction('play-song', { queueItemId, clientActionId: createActionId() }),
+      pause: (positionSec = null) =>
+        emitAction('pause-song', { positionSec, clientActionId: createActionId() }),
       seek: (positionSec) => emitAction('seek-song', { positionSec }),
       next: () => emitAction('next-song'),
       prev: () => emitAction('prev-song'),
       songEnded: ({ videoId, version }) => emitAction('song-ended', { videoId, version }),
-      addTrack: (track, playNow = false) => emitAction('queue-add', { track, playNow }),
+      addTrack: (track, playNow = false) =>
+        emitAction('queue-add', { track, playNow, clientActionId: createActionId() }),
       addTracksBatch: (tracks, playNow = false) =>
-        emitAction('queue-add-batch', { tracks, playNow }),
+        emitAction('queue-add-batch', { tracks, playNow, clientActionId: createActionId() }),
       removeTrack: (queueItemId) => emitAction('queue-remove', { queueItemId }),
+      undoRemove: (undoToken) => emitAction('queue-undo-remove', { undoToken }),
       reorderQueue: (orderedIds) => emitAction('queue-reorder', { orderedIds }),
       clearQueue: () => emitAction('queue-clear'),
       changeGenre: (genre, refresh = false) => {
         setRecsLoading(true);
         return emitAction('genre-changed', { genre, refresh });
       },
+      sendReaction: (emoji) => emitAction('reaction', { emoji }),
       sendMessage: (body) => emitAction('chat-message', { body }),
       leaveRoom: () => emitAction('leave-room')
     }

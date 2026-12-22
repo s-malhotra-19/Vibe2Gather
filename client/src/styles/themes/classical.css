@@ -1,0 +1,68 @@
+/* =================================================================
+   CLASSICAL — Grand Concert Hall & Velvet Balcony
+   Warm mahogany, antique gold filigree & printed symphony programmes.
+   ================================================================= */
+
+[data-genre='classical'] {
+  --theme-accent: #d4af37;
+  --theme-secondary: #a8874a;
+  --theme-glow: rgba(212, 175, 55, 0.22);
+  --theme-room-bg:
+    radial-gradient(ellipse at 50% 0%, rgba(212, 175, 55, 0.14), transparent 52%),
+    radial-gradient(ellipse at 12% 88%, rgba(111, 34, 50, 0.22), transparent 50%),
+    linear-gradient(180deg, #16120d 0%, #0d0b08 100%);
+  --theme-card-bg: linear-gradient(175deg, rgba(28, 22, 16, 0.94), rgba(15, 12, 9, 0.97));
+  --theme-chat-bg:
+    radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.1), transparent 58%),
+    linear-gradient(175deg, #191510 0%, #0f0c09 100%);
+  --theme-header-bg: rgba(212, 175, 55, 0.08);
+  --theme-border: rgba(212, 175, 55, 0.34);
+  --theme-border-strong: rgba(212, 175, 55, 0.56);
+  --theme-bubble-bg: rgba(212, 175, 55, 0.065);
+  --theme-bubble-self: linear-gradient(135deg, rgba(212, 175, 55, 0.25), rgba(120, 90, 40, 0.34));
+  --theme-bubble-border: rgba(212, 175, 55, 0.42);
+  --theme-text: #faf5e8;
+  --theme-muted: #c2b391;
+  --theme-heading-font: var(--font-classical);
+  --theme-display-font: var(--font-classical);
+  --theme-letter-spacing: 0.02em;
+  --theme-input-bg: rgba(14, 11, 8, 0.92);
+  --theme-radius: 6px;
+  --theme-btn-radius: 4px;
+  --theme-track-radius: 4px;
+  --theme-frame-radius: 8px;
+  --theme-frame-border: 1px solid rgba(212, 175, 55, 0.48);
+  --theme-frame-shadow:
+    0 0 0 4px rgba(18, 14, 10, 0.92),
+    0 0 0 5px rgba(212, 175, 55, 0.24),
+    0 24px 62px rgba(0, 0, 0, 0.7);
+}
+
+[data-genre='classical'] .room-title {
+  font-family: var(--font-classical);
+  font-size: 1.24rem;
+  letter-spacing: 0.02em;
+}
+
+[data-genre='classical'] .chat-title {
+  font-size: 1.22rem;
+}
+
+[data-genre='classical'] .track-row {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.16);
+  border-radius: 0;
+}
+
+[data-genre='classical'] .track-row.active {
+  background: linear-gradient(90deg, rgba(212, 175, 55, 0.16), transparent);
+  border-bottom-color: rgba(212, 175, 55, 0.56);
+  font-style: italic;
+}
+
+[data-genre='classical'] .track-index {
+  font-family: var(--font-classical);
+  color: #d4af37;
+  font-size: 0.96rem;
+}

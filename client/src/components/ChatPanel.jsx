@@ -2,7 +2,7 @@ import { MessageSquare, Send } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { formatClockTime, getGenreMeta } from '../constants/genres.js';
 
-export function ChatPanel({ genre, messages, youId, onSendMessage }) {
+export function ChatPanel({ genre, messages, reactions = [], youId, onSendMessage, onSendReaction }) {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const endRef = useRef(null);
@@ -28,11 +28,16 @@ export function ChatPanel({ genre, messages, youId, onSendMessage }) {
   return (
     <section className="chat-panel" data-genre={genre} aria-label="Live party chat">
       <div className="chat-header">
-        <h2 className="chat-title">
-          <MessageSquare size={17} style={{ color: 'var(--theme-accent)' }} />
-          Live Chat
-        </h2>
-        <span className="chat-theme-tag">{genreMeta.label} Theme</span>
+        <div>
+          <h2 className="chat-title">
+            <MessageSquare size={17} style={{ color: 'var(--theme-accent)' }} />
+            Live Chat
+          </h2>
+          <div style={{ fontSize: '0.7rem', color: 'var(--theme-muted)', marginTop: 1 }}>
+            {genreMeta.setting}
+          </div>
+        </div>
+        <span className="chat-theme-tag">{genreMeta.label}</span>
       </div>
 
       <div className="chat-messages">
@@ -64,6 +69,32 @@ export function ChatPanel({ genre, messages, youId, onSendMessage }) {
         )}
         <div ref={endRef} />
       </div>
+
+      <div className="reaction-tray" aria-hidden="true">
+        {reactions.map((r) => (
+          <span key={r.id} className="reaction-float" style={{ left: `${r.leftPct}%` }}>
+            <span>{r.emoji}</span>
+            <span style={{ fontSize: '0.7rem', color: 'var(--theme-muted)' }}>{r.senderName}</span>
+          </span>
+        ))}
+      </div>
+
+      {onSendReaction && (
+        <div className="reaction-bar" role="group" aria-label="Quick reactions">
+          {genreMeta.reactions.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              className="reaction-btn"
+              onClick={() => onSendReaction(emoji)}
+              aria-label={`React with ${emoji}`}
+              title={`Send ${emoji}`}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      )}
 
       <form className="chat-form" onSubmit={handleSubmit}>
         <input

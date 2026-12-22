@@ -1,7 +1,8 @@
 import { ArrowDown, ArrowUp, ListMusic, Play, Trash2 } from 'lucide-react';
-import { formatDuration } from '../constants/genres.js';
+import { formatDuration, formatTrackIndex, getGenreMeta } from '../constants/genres.js';
 
 export function QueuePanel({
+  genre,
   queue,
   currentQueueItemId,
   isHost,
@@ -10,6 +11,8 @@ export function QueuePanel({
   onReorder,
   onClear
 }) {
+  const genreMeta = getGenreMeta(genre);
+
   const moveItem = (index, direction) => {
     const target = index + direction;
     if (target < 0 || target >= queue.length) return;
@@ -20,96 +23,106 @@ export function QueuePanel({
   };
 
   return (
-    <div>
-      {isHost && queue.length > 0 && (
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 12
-          }}
-        >
-          <span style={{ color: 'var(--text-secondary)', fontSize: '0.84rem' }}>
-            {queue.length} {queue.length === 1 ? 'track' : 'tracks'} queued
-          </span>
+    <div className="queue-panel">
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 10,
+          marginBottom: 12,
+          flexWrap: 'wrap'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span className="queue-world-label">{genreMeta.queueLabel}</span>
+          {queue.length > 0 && (
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
+              {queue.length} {queue.length === 1 ? 'track' : 'tracks'}
+            </span>
+          )}
+        </div>
+
+        {isHost && queue.length > 0 && (
           <button type="button" className="btn btn-danger btn-sm" onClick={onClear}>
             <Trash2 size={14} /> Clear Queue
           </button>
-        </div>
-      )}
+        )}
+      </div>
 
       {queue.length === 0 ? (
         <div className="empty-state">
           <ListMusic size={28} style={{ opacity: 0.45, marginBottom: 8 }} />
           <div>The shared queue is empty.</div>
-          {isHost && (
-            <div style={{ marginTop: 4, fontSize: '0.8rem' }}>
-              Use Search, Import Playlist, or Genres &amp; Picks to add tracks.
-            </div>
-          )}
+          <div style={{ marginTop: 4, fontSize: '0.8rem' }}>
+            Anyone in the room can add songs using Search or Import Playlist.
+          </div>
         </div>
       ) : (
         <div className="track-list">
           {queue.map((item, idx) => {
             const isCurrent = item.id === currentQueueItemId;
             return (
-              <div key={item.id} className={`track-row ${isCurrent ? 'active' : ''}`}>
+              <div
+                key={item.id}
+                className={`track-row ${isCurrent ? 'active' : ''}`}
+                aria-current={isCurrent ? 'true' : undefined}
+              >
+                <span className="track-index">
+                  {isCurrent ? '▶' : formatTrackIndex(idx, genreMeta.numeralStyle)}
+                </span>
                 <img src={item.thumbnailUrl} alt="" className="track-thumb" loading="lazy" />
                 <div className="track-meta">
                   <div className="track-title" title={item.title}>
-                    {isCurrent ? '▶ ' : ''}
                     {item.title}
                   </div>
                   <div className="track-sub">
                     <span>{item.channelTitle}</span>
                     {item.durationSec > 0 && <span>· {formatDuration(item.durationSec)}</span>}
-                    {item.source === 'playlist' && <span>· Playlist</span>}
+                    {item.addedByName && <span>· by {item.addedByName}</span>}
                   </div>
                 </div>
 
-                {isHost && (
-                  <div className="track-actions">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-icon"
-                      onClick={() => onPlayItem(item.id)}
-                      title="Play now"
-                      aria-label={`Play ${item.title}`}
-                    >
-                      <Play size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-icon"
-                      onClick={() => moveItem(idx, -1)}
-                      disabled={idx === 0}
-                      title="Move up"
-                      aria-label="Move up"
-                    >
-                      <ArrowUp size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-icon"
-                      onClick={() => moveItem(idx, 1)}
-                      disabled={idx === queue.length - 1}
-                      title="Move down"
-                      aria-label="Move down"
-                    >
-                      <ArrowDown size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-icon"
-                      onClick={() => onRemoveItem(item.id)}
-                      title="Remove from queue"
-                      aria-label={`Remove ${item.title}`}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                )}
+                <div className="track-actions">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-icon"
+                    onClick={() => onPlayItem(item.id)}
+                    title="Play now"
+                    aria-label={`Play ${item.title}`}
+                  >
+                    <Play size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-icon"
+                    onClick={() => moveItem(idx, -1)}
+                    disabled={idx === 0}
+                    title="Move up"
+                    aria-label="Move up"
+                  >
+                    <ArrowUp size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-icon"
+                    onClick={() => moveItem(idx, 1)}
+                    disabled={idx === queue.length - 1}
+                    title="Move down"
+                    aria-label="Move down"
+                  >
+                    <ArrowDown size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-icon"
+                    onClick={() => onRemoveItem(item.id)}
+                    title="Remove from queue"
+                    aria-label={`Remove ${item.title}`}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
               </div>
             );
           })}

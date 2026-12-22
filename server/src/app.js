@@ -37,7 +37,7 @@ export async function createAppServer(config, options = {}) {
     cors({
       origin: corsOriginFn,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Participant-Token']
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Participant-Token', 'X-Client-Id']
     })
   );
   app.use(express.json({ limit: '1mb' }));

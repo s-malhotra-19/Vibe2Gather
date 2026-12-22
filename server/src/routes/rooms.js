@@ -12,13 +12,13 @@ export function createRoomsRouter({ roomService, auth, io }) {
 
   const lookupLimiter = createRateLimiter({
     windowMs: 60 * 1000,
-    max: 30,
+    max: 40,
     message: 'Too many room lookup attempts. Please wait a minute.'
   });
 
   const joinLimiter = createRateLimiter({
     windowMs: 60 * 1000,
-    max: 20,
+    max: 25,
     message: 'Too many join attempts. Please wait a minute.'
   });
 
@@ -28,7 +28,8 @@ export function createRoomsRouter({ roomService, auth, io }) {
       const result = await roomService.createRoom({
         hostName: req.body?.displayName,
         roomName: req.body?.roomName,
-        genre: req.body?.genre
+        genre: req.body?.genre,
+        clientId: req.body?.clientId
       });
       res.status(201).json(result);
     } catch (err) {
@@ -39,34 +40,45 @@ export function createRoomsRouter({ roomService, auth, io }) {
   // Public lookup by inviteToken or roomCode (no chat/queue/private data returned)
   router.get('/lookup/:identifier', lookupLimiter, async (req, res, next) => {
     try {
-      const info = await roomService.lookupRoomPublic(req.params.identifier);
+      const clientId = req.get('x-client-id') || req.query.clientId || '';
+      const info = await roomService.lookupRoomPublic(req.params.identifier, clientId);
       res.json(info);
     } catch (err) {
       next(err);
     }
   });
 
-  // Join a room using its inviteToken (or roomCode) and display name
+  // Join (or seamlessly restore within 2-min window using browser clientId)
   router.post('/:inviteToken/join', joinLimiter, async (req, res, next) => {
     try {
       const result = await roomService.joinRoom({
         inviteToken: req.params.inviteToken,
-        displayName: req.body?.displayName
+        displayName: req.body?.displayName,
+        clientId: req.body?.clientId || req.get('x-client-id') || ''
       });
 
       if (io) {
-        io.to(result.room.inviteToken).emit('user-joined', {
-          participant: result.participant
-        });
-        io.to(result.room.inviteToken).emit('chat-message', {
-          message: result.systemMessage
-        });
+        if (result.restored) {
+          io.to(result.room.inviteToken).emit('participant-updated', {
+            participant: result.participant
+          });
+        } else {
+          io.to(result.room.inviteToken).emit('user-joined', {
+            participant: result.participant
+          });
+          if (result.systemMessage) {
+            io.to(result.room.inviteToken).emit('chat-message', {
+              message: result.systemMessage
+            });
+          }
+        }
       }
 
-      res.status(201).json({
+      res.status(result.restored ? 200 : 201).json({
         room: result.room,
         participant: result.participant,
-        participantToken: result.participantToken
+        participantToken: result.participantToken,
+        restored: Boolean(result.restored)
       });
     } catch (err) {
       next(err);
@@ -83,13 +95,14 @@ export function createRoomsRouter({ roomService, auth, io }) {
     }
   });
 
-  // Leave a room explicitly and free up a participant slot
+  // Leave a room explicitly and free up a participant slot immediately
   router.post('/:inviteToken/leave', auth.requireParticipant(), async (req, res, next) => {
     try {
       const result = await roomService.leaveRoom(req.room, req.participant);
       if (io) {
         io.to(req.room.inviteToken).emit('user-left', {
           participant: result.participant,
+          participants: result.participants,
           explicit: true
         });
         io.to(req.room.inviteToken).emit('chat-message', {

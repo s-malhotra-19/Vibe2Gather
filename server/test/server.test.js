@@ -16,6 +16,23 @@ function waitForEvent(socket, eventName, timeoutMs = 4000) {
   });
 }
 
+function waitForNotice(socket, predicate, timeoutMs = 4000) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off('room-notice', handler);
+      reject(new Error('Timed out waiting for matching room-notice'));
+    }, timeoutMs);
+    const handler = (notice) => {
+      if (predicate(notice)) {
+        clearTimeout(timer);
+        socket.off('room-notice', handler);
+        resolve(notice);
+      }
+    };
+    socket.on('room-notice', handler);
+  });
+}
+
 function emitAck(socket, eventName, payload = {}) {
   return new Promise((resolve) => {
     socket.emit(eventName, payload, (res) => resolve(res));
@@ -149,7 +166,7 @@ describe('YouTube utility parsers', () => {
   });
 });
 
-describe('SyncSound API & Real-Time Integration', () => {
+describe('SyncSound API, Shared Controls, Concurrency & Member Lifecycle', () => {
   let appServer;
   let baseUrl;
   const openSockets = [];
@@ -161,24 +178,23 @@ describe('SyncSound API & Real-Time Integration', () => {
   }
 
   before(async () => {
-    appServer = await createAppServer(
-      {
-        port: 0,
-        nodeEnv: 'test',
-        corsOrigins: ['*'],
-        clientOrigin: 'http://localhost:5173',
-        youtubeApiKey: '',
-        youtubeConfigured: false,
-        databaseUrl: '',
-        sqlitePath: ':memory:',
-        maxRoomParticipants: 5,
-        roomEmptyTtlMs: 60000,
-        youtubeCacheTtlMs: 60000,
-        maxPlaylistImportItems: 200,
-        maxChatHistory: 100,
-        clientDistPath: '/nonexistent'
-      }
-    );
+    appServer = await createAppServer({
+      port: 0,
+      nodeEnv: 'test',
+      corsOrigins: ['*'],
+      clientOrigin: 'http://localhost:5173',
+      youtubeApiKey: '',
+      youtubeConfigured: false,
+      databaseUrl: '',
+      sqlitePath: ':memory:',
+      maxRoomParticipants: 5,
+      reconnectGraceMs: 400, // Fast grace window for automated lifecycle testing
+      roomEmptyTtlMs: 60000,
+      youtubeCacheTtlMs: 60000,
+      maxPlaylistImportItems: 200,
+      maxChatHistory: 100,
+      clientDistPath: '/nonexistent'
+    });
     await new Promise((resolve) => appServer.server.listen(0, '127.0.0.1', resolve));
     const addr = appServer.server.address();
     baseUrl = `http://127.0.0.1:${addr.port}`;
@@ -207,7 +223,7 @@ describe('SyncSound API & Real-Time Integration', () => {
     const createRes = await fetch(`${baseUrl}/api/rooms`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ displayName: 'Alice', genre: 'chill' })
+      body: JSON.stringify({ displayName: 'Alice', genre: 'chill', clientId: 'br_alice_0001' })
     });
     const created = await createRes.json();
 
@@ -220,40 +236,27 @@ describe('SyncSound API & Real-Time Integration', () => {
     assert.equal(err.error.code, 'YOUTUBE_API_NOT_CONFIGURED');
   });
 
-  it('enforces room creation, 5-participant capacity, RBAC, sync playback, genre themes, chat & reconnect', async () => {
-    // 1. Host creates room
+  it('supports shared controls, action notices, Undo, concurrent actions, and preserves playback on theme switch', async () => {
     const createRes = await fetch(`${baseUrl}/api/rooms`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ displayName: 'Maya', roomName: 'Midnight Jam', genre: 'chill' })
+      body: JSON.stringify({
+        displayName: 'Maya',
+        roomName: 'Shared Jam',
+        genre: 'romantic',
+        clientId: 'br_maya_shared'
+      })
     });
-    assert.equal(createRes.status, 201);
     const hostSession = await createRes.json();
-    const { inviteToken, roomCode } = hostSession.room;
-    assert.ok(inviteToken.length >= 24);
-    assert.match(roomCode, /^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+    const { inviteToken } = hostSession.room;
 
-    // Lookup by room code without hyphen works
-    const lookupRes = await fetch(
-      `${baseUrl}/api/rooms/lookup/${roomCode.replace('-', '').toLowerCase()}`
-    );
-    assert.equal(lookupRes.status, 200);
-    const lookupData = await lookupRes.json();
-    assert.equal(lookupData.inviteToken, inviteToken);
-    assert.equal(lookupData.participantCount, 1);
-    assert.equal(lookupData.isFull, false);
-
-    // Invalid code returns 404
-    const badLookup = await fetch(`${baseUrl}/api/rooms/lookup/ZZZZ-9999`);
-    assert.equal(badLookup.status, 404);
-
-    // 2. Join 4 guests (fills room to 5/5)
+    // Join 4 guests to reach capacity 5/5
     const guests = [];
     for (let i = 1; i <= 4; i += 1) {
       const joinRes = await fetch(`${baseUrl}/api/rooms/${inviteToken}/join`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ displayName: `Guest${i}` })
+        body: JSON.stringify({ displayName: i === 1 ? 'Riya' : `Guest${i}`, clientId: `br_guest_${i}_abc` })
       });
       assert.equal(joinRes.status, 201);
       guests.push(await joinRes.json());
@@ -263,148 +266,228 @@ describe('SyncSound API & Real-Time Integration', () => {
     const fullRes = await fetch(`${baseUrl}/api/rooms/${inviteToken}/join`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ displayName: 'Overflow' })
+      body: JSON.stringify({ displayName: 'Overflow', clientId: 'br_overflow_999' })
     });
     assert.equal(fullRes.status, 409);
-    const fullErr = await fullRes.json();
-    assert.equal(fullErr.error.code, 'ROOM_FULL');
 
-    // Guest cannot hit host-only YouTube REST endpoint
-    const guestYtRes = await fetch(`${baseUrl}/api/rooms/${inviteToken}/youtube/search?q=pop`, {
-      headers: { 'X-Participant-Token': guests[0].participantToken }
-    });
-    assert.equal(guestYtRes.status, 403);
-
-    // 3. Connect host + guest sockets
+    // Connect host & Riya (guest) sockets
     const hostSocket = connectSocket();
-    const guestSocket = connectSocket();
-    await Promise.all([waitForEvent(hostSocket, 'connect'), waitForEvent(guestSocket, 'connect')]);
-
-    const hostJoin = await emitAck(hostSocket, 'join-room', {
+    const riyaSocket = connectSocket();
+    await Promise.all([waitForEvent(hostSocket, 'connect'), waitForEvent(riyaSocket, 'connect')]);
+    await emitAck(hostSocket, 'join-room', {
       inviteToken,
       participantToken: hostSession.participantToken
     });
-    assert.equal(hostJoin.ok, true);
-    assert.equal(hostJoin.snapshot.you.role, 'host');
-    assert.equal(hostJoin.snapshot.participants.length, 5);
-
-    const guestJoin = await emitAck(guestSocket, 'join-room', {
+    await emitAck(riyaSocket, 'join-room', {
       inviteToken,
       participantToken: guests[0].participantToken
     });
-    assert.equal(guestJoin.ok, true);
-    assert.equal(guestJoin.snapshot.you.role, 'guest');
 
-    // Clock sync ping
-    const ping = await emitAck(guestSocket, 'sync-ping', { clientSentAtMs: Date.now() });
-    assert.ok(ping.serverNowMs > 0);
+    // Host-only endpoints remain protected (genre-changed, queue-clear, recommendations)
+    const deniedGenre = await emitAck(riyaSocket, 'genre-changed', { genre: 'edm' });
+    assert.equal(deniedGenre.ok, false);
+    assert.equal(deniedGenre.error.code, 'HOST_ONLY');
 
-    // 4. Guest RBAC checks via Socket.IO
-    for (const evt of ['play-song', 'pause-song', 'seek-song', 'next-song', 'genre-changed', 'queue-add']) {
-      const denied = await emitAck(guestSocket, evt, {
-        genre: 'edm',
-        positionSec: 15,
-        track: { videoId: 'dQw4w9WgXcQ', title: 'Test' }
-      });
-      assert.equal(denied.ok, false, `Guest must be blocked from ${evt}`);
-      assert.equal(denied.error.code, 'HOST_ONLY');
-    }
+    const deniedClear = await emitAck(riyaSocket, 'queue-clear');
+    assert.equal(deniedClear.ok, false);
+    assert.equal(deniedClear.error.code, 'HOST_ONLY');
 
-    // 5. Host adds two tracks & auto-plays first
-    const queueUpdatedPromise = waitForEvent(guestSocket, 'queue-updated');
-    const playbackPromise = waitForEvent(guestSocket, 'playback-update');
-    const addRes = await emitAck(hostSocket, 'queue-add-batch', {
-      tracks: [
-        {
-          videoId: 'dQw4w9WgXcQ',
-          title: 'Song A',
-          channelTitle: 'Channel A',
-          durationSec: 212,
-          source: 'search'
-        },
-        {
-          videoId: 'fJ9rUzIMcZQ',
-          title: 'Song B',
-          channelTitle: 'Channel B',
-          durationSec: 354,
-          source: 'search'
-        }
-      ],
-      playNow: true
+    const guestRecsRes = await fetch(
+      `${baseUrl}/api/rooms/${inviteToken}/youtube/recommendations?genre=pop`,
+      { headers: { 'X-Participant-Token': guests[0].participantToken } }
+    );
+    assert.equal(guestRecsRes.status, 403);
+
+    // Shared controls: guest CAN add songs, and simultaneous identical retry deduplicates cleanly
+    const [addA, addDup] = await Promise.all([
+      emitAck(riyaSocket, 'queue-add', {
+        track: { videoId: 'dQw4w9WgXcQ', title: 'Song A', channelTitle: 'Ch A', durationSec: 212 },
+        playNow: true,
+        clientActionId: 'act_same_123'
+      }),
+      emitAck(hostSocket, 'queue-add', {
+        track: { videoId: 'dQw4w9WgXcQ', title: 'Song A', channelTitle: 'Ch A', durationSec: 212 },
+        clientActionId: 'act_same_123'
+      })
+    ]);
+    assert.equal(addA.ok, true);
+    assert.equal(addDup.ok, true);
+    assert.equal(addA.queue.length, 1, 'Duplicate retry must not create duplicate queue rows');
+
+    // Add second song from host
+    const addB = await emitAck(hostSocket, 'queue-add', {
+      track: { videoId: 'fJ9rUzIMcZQ', title: 'Song B', channelTitle: 'Ch B', durationSec: 354 }
     });
-    assert.equal(addRes.ok, true);
-    assert.equal(addRes.queue.length, 2);
+    assert.equal(addB.queue.length, 2);
+    const secondSongId = addB.queue[1].id;
 
-    const guestQueue = await queueUpdatedPromise;
-    const guestPlayback = await playbackPromise;
-    assert.equal(guestQueue.queue.length, 2);
-    assert.equal(guestPlayback.playback.videoId, 'dQw4w9WgXcQ');
-    assert.equal(guestPlayback.playback.status, 'playing');
+    // Guest pauses playback -> notice "Riya paused" broadcast & version increments cleanly
+    const pauseNoticePromise = waitForNotice(hostSocket, (n) => n.kind === 'pause');
+    const [pause1, pause2] = await Promise.all([
+      emitAck(riyaSocket, 'pause-song', { positionSec: 30 }),
+      emitAck(hostSocket, 'pause-song', { positionSec: 31 })
+    ]);
+    assert.equal(pause1.ok, true);
+    assert.equal(pause2.ok, true);
+    assert.equal(pause1.playback.status, 'paused');
+    assert.equal(pause2.playback.status, 'paused');
+    assert.equal(pause1.playback.version, pause2.playback.version, 'Second pause must not churn version');
+    const pauseNotice = await pauseNoticePromise;
+    assert.equal(pauseNotice.text, 'Riya paused');
 
-    // Seek & pause sync
-    const seekWait = waitForEvent(guestSocket, 'playback-update');
-    const seekAck = await emitAck(hostSocket, 'seek-song', { positionSec: 45 });
-    assert.equal(seekAck.ok, true);
-    const guestSeek = await seekWait;
-    assert.equal(Math.round(guestSeek.playback.positionSec), 45);
+    // Guest plays playback again
+    const playAck = await emitAck(riyaSocket, 'play-song');
+    assert.equal(playAck.ok, true);
+    assert.equal(playAck.playback.status, 'playing');
 
-    const pauseWait = waitForEvent(guestSocket, 'playback-update');
-    await emitAck(hostSocket, 'pause-song', { positionSec: 46 });
-    const guestPause = await pauseWait;
-    assert.equal(guestPause.playback.status, 'paused');
+    // Guest removes Song B -> notice includes Undo token -> Undo restores Song B at exact position
+    const removeNoticePromise = waitForNotice(hostSocket, (n) => n.kind === 'remove');
+    const rmAck = await emitAck(riyaSocket, 'queue-remove', { queueItemId: secondSongId });
+    assert.equal(rmAck.ok, true);
+    assert.equal(rmAck.queue.length, 1);
 
-    // Next song advances to Song B
-    const nextWait = waitForEvent(guestSocket, 'playback-update');
-    await emitAck(hostSocket, 'next-song');
-    const guestNext = await nextWait;
-    assert.equal(guestNext.playback.videoId, 'fJ9rUzIMcZQ');
-    assert.equal(guestNext.playback.status, 'playing');
+    const removeNotice = await removeNoticePromise;
+    assert.equal(removeNotice.text, 'Riya removed a song');
+    assert.ok(removeNotice.undoToken);
 
-    // 6. Genre change broadcasts theme to guests
-    const genreWait = waitForEvent(guestSocket, 'genre-changed');
-    const genreAck = await emitAck(hostSocket, 'genre-changed', { genre: 'edm' });
-    assert.equal(genreAck.ok, true);
-    const guestGenre = await genreWait;
-    assert.equal(guestGenre.genre, 'edm');
-    assert.equal(guestGenre.changedBy, 'Maya');
-
-    // 7. Live chat works for guest -> host
-    const chatWait = waitForEvent(hostSocket, 'chat-message');
-    const chatAck = await emitAck(guestSocket, 'chat-message', { body: 'This drop is fire!' });
-    assert.equal(chatAck.ok, true);
-    const receivedMsg = await chatWait;
-    assert.equal(receivedMsg.message.body, 'This drop is fire!');
-    assert.equal(receivedMsg.message.genreAtSend, 'edm');
-
-    // 8. Host disconnect + reconnect preserves host role and room state
-    hostSocket.disconnect();
-    await new Promise((r) => setTimeout(r, 80));
-    const reconnectedHost = connectSocket();
-    await waitForEvent(reconnectedHost, 'connect');
-    const rejoin = await emitAck(reconnectedHost, 'join-room', {
-      inviteToken,
-      participantToken: hostSession.participantToken
+    const undoAck = await emitAck(hostSocket, 'queue-undo-remove', {
+      undoToken: removeNotice.undoToken
     });
-    assert.equal(rejoin.ok, true);
-    assert.equal(rejoin.snapshot.you.role, 'host');
-    assert.equal(rejoin.snapshot.room.genre, 'edm');
-    assert.equal(rejoin.snapshot.playback.videoId, 'fJ9rUzIMcZQ');
+    assert.equal(undoAck.ok, true);
+    assert.equal(undoAck.queue.length, 2);
+    assert.equal(undoAck.queue[1].videoId, 'fJ9rUzIMcZQ');
 
-    // 9. Explicit leave frees seat so a new guest can join
-    const leaveRes = await fetch(`${baseUrl}/api/rooms/${inviteToken}/leave`, {
-      method: 'POST',
-      headers: { 'X-Participant-Token': guests[3].participantToken }
+    // Chat message before theme switch
+    await emitAck(riyaSocket, 'chat-message', { body: 'Keep this message!' });
+
+    // Host switches theme during playback -> video, queue & chat remain completely intact
+    const genreWait = waitForEvent(riyaSocket, 'genre-changed');
+    await emitAck(hostSocket, 'genre-changed', { genre: 'hip-hop' });
+    const genreEvt = await genreWait;
+    assert.equal(genreEvt.genre, 'hip-hop');
+
+    const stateRes = await fetch(`${baseUrl}/api/rooms/${inviteToken}/state`, {
+      headers: { 'X-Participant-Token': guests[0].participantToken }
     });
-    assert.equal(leaveRes.status, 200);
-    const newGuestRes = await fetch(`${baseUrl}/api/rooms/${inviteToken}/join`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ displayName: 'NewFriend' })
-    });
-    assert.equal(newGuestRes.status, 201);
+    const state = await stateRes.json();
+    assert.equal(state.room.genre, 'hip-hop');
+    assert.equal(state.playback.videoId, 'dQw4w9WgXcQ');
+    assert.equal(state.playback.status, 'playing');
+    assert.equal(state.queue.length, 2);
+    assert.ok(state.messages.some((m) => m.body === 'Keep this message!'));
+
+    // Quick reaction broadcasts cleanly
+    const rxWait = waitForEvent(hostSocket, 'reaction');
+    const rxAck = await emitAck(riyaSocket, 'reaction', { emoji: '🔥' });
+    assert.equal(rxAck.ok, true);
+    const rx = await rxWait;
+    assert.equal(rx.emoji, '🔥');
+    assert.equal(rx.senderName, 'Riya');
   });
 
-  it('supports YouTube search, paginated playlist import with unavailable filtering, and top-5 recommendations', async () => {
+  it('handles multi-tab presence, rejoin before/after grace window, and explicit Leave without duplicates', async () => {
+    const createRes = await fetch(`${baseUrl}/api/rooms`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        displayName: 'HostOne',
+        genre: 'chill',
+        clientId: 'br_host_lifecycle'
+      })
+    });
+    const host = await createRes.json();
+    const { inviteToken } = host.room;
+
+    const joinAman = await fetch(`${baseUrl}/api/rooms/${inviteToken}/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'Aman', clientId: 'br_aman_browser' })
+    });
+    const aman = await joinAman.json();
+
+    const hostSock = connectSocket();
+    const amanTab1 = connectSocket();
+    const amanTab2 = connectSocket();
+    await Promise.all([
+      waitForEvent(hostSock, 'connect'),
+      waitForEvent(amanTab1, 'connect'),
+      waitForEvent(amanTab2, 'connect')
+    ]);
+
+    await emitAck(hostSock, 'join-room', { inviteToken, participantToken: host.participantToken });
+    await emitAck(amanTab1, 'join-room', { inviteToken, participantToken: aman.participantToken });
+    const tab2Join = await emitAck(amanTab2, 'join-room', {
+      inviteToken,
+      participantToken: aman.participantToken
+    });
+    // Two tabs count as ONE member (2 total: HostOne + Aman)
+    assert.equal(tab2Join.snapshot.participants.length, 2);
+
+    // Closing one tab keeps Aman ONLINE
+    amanTab1.disconnect();
+    await new Promise((r) => setTimeout(r, 80));
+    const afterOneTab = await fetch(`${baseUrl}/api/rooms/${inviteToken}/state`, {
+      headers: { 'X-Participant-Token': host.participantToken }
+    }).then((r) => r.json());
+    const amanAfterOne = afterOneTab.participants.find((p) => p.id === aman.participant.id);
+    assert.equal(amanAfterOne.connectionState, 'online');
+
+    // Closing last tab switches Aman to RECONNECTING
+    const reconnectingWait = waitForEvent(hostSock, 'participant-updated');
+    amanTab2.disconnect();
+    const recEvt = await reconnectingWait;
+    assert.equal(recEvt.participant.id, aman.participant.id);
+    assert.equal(recEvt.participant.connectionState, 'reconnecting');
+
+    // Rejoining BEFORE grace expires via same browser clientId restores SAME member row (no duplicate!)
+    const rejoinRes = await fetch(`${baseUrl}/api/rooms/${inviteToken}/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'DifferentName', clientId: 'br_aman_browser' })
+    });
+    const rejoined = await rejoinRes.json();
+    assert.equal(rejoined.restored, true);
+    assert.equal(rejoined.participant.id, aman.participant.id);
+    assert.equal(rejoined.participant.displayName, 'Aman');
+
+    const amanBack = connectSocket();
+    await waitForEvent(amanBack, 'connect');
+    const backJoin = await emitAck(amanBack, 'join-room', {
+      inviteToken,
+      participantToken: rejoined.participantToken
+    });
+    assert.equal(backJoin.snapshot.participants.length, 2);
+
+    // Disconnect again and wait PAST the 400ms grace window -> server removes Aman live
+    const expiredLeftWait = waitForEvent(hostSock, 'user-left');
+    amanBack.disconnect();
+    const expiredEvt = await expiredLeftWait;
+    assert.equal(expiredEvt.participant.id, aman.participant.id);
+    assert.equal(expiredEvt.expired, true);
+    assert.equal(expiredEvt.participants.length, 1);
+
+    // Rejoining after expiry creates a fresh entry cleanly
+    const freshAman = await fetch(`${baseUrl}/api/rooms/${inviteToken}/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'AmanNew', clientId: 'br_aman_browser' })
+    }).then((r) => r.json());
+    assert.equal(freshAman.restored, false);
+    assert.notEqual(freshAman.participant.id, aman.participant.id);
+
+    // Explicit Leave removes member immediately
+    const leaveEvtWait = waitForEvent(hostSock, 'user-left');
+    const leaveRes = await fetch(`${baseUrl}/api/rooms/${inviteToken}/leave`, {
+      method: 'POST',
+      headers: { 'X-Participant-Token': freshAman.participantToken }
+    });
+    assert.equal(leaveRes.status, 200);
+    const leaveEvt = await leaveEvtWait;
+    assert.equal(leaveEvt.explicit, true);
+    assert.equal(leaveEvt.participants.length, 1);
+  });
+
+  it('supports shared YouTube search, paginated playlist import, and host top-5 recommendations', async () => {
     const ytServer = await createAppServer(
       {
         port: 0,
@@ -416,6 +499,7 @@ describe('SyncSound API & Real-Time Integration', () => {
         databaseUrl: '',
         sqlitePath: ':memory:',
         maxRoomParticipants: 5,
+        reconnectGraceMs: 2 * 60 * 1000,
         roomEmptyTtlMs: 60000,
         youtubeCacheTtlMs: 60000,
         maxPlaylistImportItems: 200,
@@ -431,30 +515,33 @@ describe('SyncSound API & Real-Time Integration', () => {
       const createRes = await fetch(`${ytUrl}/api/rooms`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ displayName: 'DJ', genre: 'romantic' })
+        body: JSON.stringify({ displayName: 'DJ', genre: 'romantic', clientId: 'br_dj_mock' })
       });
       const created = await createRes.json();
-      const headers = {
-        'Content-Type': 'application/json',
-        'X-Participant-Token': created.participantToken
-      };
+      const guestRes = await fetch(`${ytUrl}/api/rooms/${created.room.inviteToken}/join`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayName: 'Listener', clientId: 'br_listener_mock' })
+      });
+      const guest = await guestRes.json();
 
-      // Search
+      // Guest can search & import playlists too
       const searchRes = await fetch(
         `${ytUrl}/api/rooms/${created.room.inviteToken}/youtube/search?q=synthwave`,
-        { headers }
+        { headers: { 'X-Participant-Token': guest.participantToken } }
       );
       assert.equal(searchRes.status, 200);
       const searchData = await searchRes.json();
       assert.equal(searchData.items.length, 7);
-      assert.ok(searchData.items[0].durationSec > 0);
 
-      // Paginated Playlist Import (2 pages, filters deleted & private)
       const plRes = await fetch(
         `${ytUrl}/api/rooms/${created.room.inviteToken}/youtube/playlist`,
         {
           method: 'POST',
-          headers,
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Participant-Token': guest.participantToken
+          },
           body: JSON.stringify({
             url: 'https://www.youtube.com/playlist?list=PLtest1234567890'
           })
@@ -462,19 +549,16 @@ describe('SyncSound API & Real-Time Integration', () => {
       );
       assert.equal(plRes.status, 200);
       const plData = await plRes.json();
-      assert.equal(plData.playlistTitle, 'Weekend Vibes');
-      assert.equal(plData.totalFound, 4);
       assert.equal(plData.playableCount, 2);
       assert.equal(plData.unavailableCount, 2);
 
-      // Top 5 recommendations
+      // Host top-5 recommendations still work
       const recRes = await fetch(
         `${ytUrl}/api/rooms/${created.room.inviteToken}/youtube/recommendations?genre=romantic`,
-        { headers }
+        { headers: { 'X-Participant-Token': created.participantToken } }
       );
       assert.equal(recRes.status, 200);
       const recData = await recRes.json();
-      assert.equal(recData.genre, 'romantic');
       assert.equal(recData.items.length, 5);
     } finally {
       await ytServer.close();

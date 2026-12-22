@@ -1,0 +1,59 @@
+/* =================================================================
+   LO-FI — Cozy Study Desk & Dusty Cassette
+   Warm desk lamp glow, terracotta & matcha sage notebook vibes.
+   ================================================================= */
+
+[data-genre='lofi'] {
+  --theme-accent: #e09f87;
+  --theme-secondary: #8ab1a4;
+  --theme-glow: rgba(224, 159, 135, 0.22);
+  --theme-room-bg:
+    radial-gradient(circle at 86% 12%, rgba(224, 159, 135, 0.18), transparent 46%),
+    radial-gradient(circle at 14% 84%, rgba(138, 177, 164, 0.14), transparent 48%),
+    linear-gradient(170deg, #211a1e 0%, #151115 100%);
+  --theme-card-bg: linear-gradient(170deg, rgba(35, 27, 32, 0.92), rgba(22, 17, 21, 0.96));
+  --theme-chat-bg:
+    radial-gradient(circle at 80% 10%, rgba(138, 177, 164, 0.14), transparent 55%),
+    linear-gradient(165deg, #231a21 0%, #161116 100%);
+  --theme-header-bg: rgba(224, 159, 135, 0.1);
+  --theme-border: rgba(224, 159, 135, 0.3);
+  --theme-border-strong: rgba(138, 177, 164, 0.48);
+  --theme-bubble-bg: rgba(138, 177, 164, 0.1);
+  --theme-bubble-self: linear-gradient(135deg, rgba(224, 159, 135, 0.3), rgba(186, 128, 108, 0.28));
+  --theme-bubble-border: rgba(224, 159, 135, 0.42);
+  --theme-text: #f9efe8;
+  --theme-muted: #c8b2ab;
+  --theme-heading-font: var(--font-ui);
+  --theme-display-font: var(--font-ui);
+  --theme-input-bg: rgba(22, 16, 20, 0.86);
+  --theme-radius: 16px;
+  --theme-btn-radius: 14px;
+  --theme-track-radius: 14px;
+  --theme-frame-radius: 18px;
+  --theme-frame-border: 1px solid rgba(224, 159, 135, 0.32);
+  --theme-frame-shadow:
+    0 0 0 3px rgba(138, 177, 164, 0.08),
+    0 22px 54px rgba(0, 0, 0, 0.56);
+}
+
+[data-genre='lofi'] .room-shell::before {
+  background-image: radial-gradient(rgba(249, 239, 232, 0.05) 1px, transparent 1px);
+  background-size: 22px 22px;
+  opacity: 0.7;
+}
+
+[data-genre='lofi'] .track-row {
+  background: rgba(249, 239, 232, 0.035);
+  border-color: rgba(224, 159, 135, 0.16);
+}
+
+[data-genre='lofi'] .track-row.active {
+  background: linear-gradient(90deg, rgba(224, 159, 135, 0.2), rgba(138, 177, 164, 0.14));
+  border-color: rgba(138, 177, 164, 0.5);
+  box-shadow: inset 3px 0 0 #8ab1a4;
+}
+
+[data-genre='lofi'] .track-index {
+  font-family: var(--font-mono);
+  color: #8ab1a4;
+}

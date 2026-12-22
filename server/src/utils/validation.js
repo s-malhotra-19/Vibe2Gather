@@ -9,6 +9,13 @@ export function sanitizeDisplayName(raw) {
     .slice(0, 28);
 }
 
+export function sanitizeClientId(raw) {
+  if (typeof raw !== 'string') return '';
+  const cleaned = raw.trim().replace(/[^A-Za-z0-9_-]/g, '');
+  if (cleaned.length < 8 || cleaned.length > 80) return '';
+  return cleaned;
+}
+
 export function sanitizeRoomName(raw) {
   if (typeof raw !== 'string') return '';
   return raw

@@ -31,9 +31,8 @@ export function YouTubePlayerStage({
           </div>
           <h3>Ready to spin together</h3>
           <p>
-            {isHost
-              ? 'Search YouTube, import a public playlist, or pick a genre recommendation below to start the party.'
-              : 'Waiting for the host to start playing a song. You will sync automatically the moment music begins.'}
+            Search YouTube or import a public playlist below to start the party — everyone in the
+            room can play, pause, add, and manage songs together.
           </p>
         </div>
       )}

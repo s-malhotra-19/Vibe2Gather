@@ -29,6 +29,7 @@ CREATE INDEX IF NOT EXISTS idx_rooms_last_activity ON rooms(last_activity_at_ms)
 CREATE TABLE IF NOT EXISTS participants (
   id TEXT PRIMARY KEY,
   room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  client_id TEXT,
   display_name TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('host', 'guest')),
   token_hash TEXT NOT NULL UNIQUE,
@@ -37,11 +38,13 @@ CREATE TABLE IF NOT EXISTS participants (
   player_state TEXT NOT NULL DEFAULT 'idle',
   socket_id TEXT,
   joined_at_ms BIGINT NOT NULL,
-  last_seen_at_ms BIGINT NOT NULL
+  last_seen_at_ms BIGINT NOT NULL,
+  disconnected_at_ms BIGINT
 );
 
 CREATE INDEX IF NOT EXISTS idx_participants_room ON participants(room_id);
 CREATE INDEX IF NOT EXISTS idx_participants_token_hash ON participants(token_hash);
+CREATE INDEX IF NOT EXISTS idx_participants_room_client ON participants(room_id, client_id);
 
 CREATE TABLE IF NOT EXISTS queue_items (
   id TEXT PRIMARY KEY,

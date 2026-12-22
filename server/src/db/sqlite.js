@@ -31,6 +31,7 @@ function mapParticipant(row) {
   return {
     id: row.id,
     roomId: row.room_id,
+    clientId: row.client_id || null,
     displayName: row.display_name,
     role: row.role,
     tokenHash: row.token_hash,
@@ -39,7 +40,8 @@ function mapParticipant(row) {
     playerState: row.player_state,
     socketId: row.socket_id,
     joinedAtMs: Number(row.joined_at_ms || 0),
-    lastSeenAtMs: Number(row.last_seen_at_ms || 0)
+    lastSeenAtMs: Number(row.last_seen_at_ms || 0),
+    disconnectedAtMs: row.disconnected_at_ms ? Number(row.disconnected_at_ms) : null
   };
 }
 
@@ -73,6 +75,13 @@ function mapMessage(row) {
     genreAtSend: row.genre_at_send,
     createdAtMs: Number(row.created_at_ms || 0)
   };
+}
+
+function ensureColumn(db, table, column, definition) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!columns.some((c) => c.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
 }
 
 export async function createSqliteDb(sqlitePath) {
@@ -113,6 +122,7 @@ export async function createSqliteDb(sqlitePath) {
     CREATE TABLE IF NOT EXISTS participants (
       id TEXT PRIMARY KEY,
       room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+      client_id TEXT,
       display_name TEXT NOT NULL,
       role TEXT NOT NULL CHECK (role IN ('host', 'guest')),
       token_hash TEXT NOT NULL UNIQUE,
@@ -121,7 +131,8 @@ export async function createSqliteDb(sqlitePath) {
       player_state TEXT NOT NULL DEFAULT 'idle',
       socket_id TEXT,
       joined_at_ms INTEGER NOT NULL,
-      last_seen_at_ms INTEGER NOT NULL
+      last_seen_at_ms INTEGER NOT NULL,
+      disconnected_at_ms INTEGER
     );
 
     CREATE INDEX IF NOT EXISTS idx_participants_room ON participants(room_id);
@@ -165,6 +176,11 @@ export async function createSqliteDb(sqlitePath) {
 
     CREATE INDEX IF NOT EXISTS idx_youtube_cache_expires ON youtube_cache(expires_at_ms);
   `);
+
+  // Non-destructive migrations for existing SQLite databases
+  ensureColumn(db, 'participants', 'client_id', 'TEXT');
+  ensureColumn(db, 'participants', 'disconnected_at_ms', 'INTEGER');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_participants_room_client ON participants(room_id, client_id);');
 
   return {
     dialect: 'sqlite',
@@ -266,12 +282,13 @@ export async function createSqliteDb(sqlitePath) {
     async createParticipant(participant) {
       db.prepare(`
         INSERT INTO participants (
-          id, room_id, display_name, role, token_hash, avatar_color,
-          connection_state, player_state, socket_id, joined_at_ms, last_seen_at_ms
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          id, room_id, client_id, display_name, role, token_hash, avatar_color,
+          connection_state, player_state, socket_id, joined_at_ms, last_seen_at_ms, disconnected_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         participant.id,
         participant.roomId,
+        participant.clientId ?? null,
         participant.displayName,
         participant.role,
         participant.tokenHash,
@@ -280,7 +297,8 @@ export async function createSqliteDb(sqlitePath) {
         participant.playerState,
         participant.socketId ?? null,
         participant.joinedAtMs,
-        participant.lastSeenAtMs
+        participant.lastSeenAtMs,
+        participant.disconnectedAtMs ?? null
       );
       return mapParticipant(
         db.prepare('SELECT * FROM participants WHERE id = ?').get(participant.id)
@@ -293,13 +311,27 @@ export async function createSqliteDb(sqlitePath) {
       );
     },
 
+    async getParticipantByClientId(roomId, clientId) {
+      if (!clientId) return null;
+      return mapParticipant(
+        db
+          .prepare(`
+            SELECT * FROM participants
+            WHERE room_id = ? AND client_id = ? AND connection_state != 'left'
+            ORDER BY last_seen_at_ms DESC
+            LIMIT 1
+          `)
+          .get(roomId, clientId)
+      );
+    },
+
     async getParticipantById(id) {
       return mapParticipant(
         db.prepare('SELECT * FROM participants WHERE id = ?').get(id)
       );
     },
 
-    async listActiveParticipants(roomId, reconnectGraceMs = 5 * 60 * 1000) {
+    async listActiveParticipants(roomId, reconnectGraceMs = 2 * 60 * 1000) {
       const cutoff = Date.now() - reconnectGraceMs;
       const rows = db
         .prepare(`
@@ -307,12 +339,23 @@ export async function createSqliteDb(sqlitePath) {
           WHERE room_id = ?
             AND (
               connection_state = 'online'
-              OR (connection_state = 'reconnecting' AND last_seen_at_ms >= ?)
-              OR (role = 'host' AND connection_state != 'left')
+              OR (connection_state = 'reconnecting' AND COALESCE(disconnected_at_ms, last_seen_at_ms) >= ?)
             )
           ORDER BY CASE WHEN role = 'host' THEN 0 ELSE 1 END, joined_at_ms ASC
         `)
         .all(roomId, cutoff);
+      return rows.map(mapParticipant);
+    },
+
+    async listExpiredReconnecting(reconnectGraceMs = 2 * 60 * 1000, nowMs = Date.now()) {
+      const cutoff = nowMs - reconnectGraceMs;
+      const rows = db
+        .prepare(`
+          SELECT * FROM participants
+          WHERE connection_state = 'reconnecting'
+            AND COALESCE(disconnected_at_ms, last_seen_at_ms) < ?
+        `)
+        .all(cutoff);
       return rows.map(mapParticipant);
     },
 
@@ -324,8 +367,7 @@ export async function createSqliteDb(sqlitePath) {
           WHERE room_id = ?
             AND (
               connection_state = 'online'
-              OR (connection_state = 'reconnecting' AND last_seen_at_ms >= ?)
-              OR (role = 'host' AND connection_state != 'left')
+              OR (connection_state = 'reconnecting' AND COALESCE(disconnected_at_ms, last_seen_at_ms) >= ?)
             )
         `)
         .get(roomId, cutoff);
@@ -334,18 +376,22 @@ export async function createSqliteDb(sqlitePath) {
 
     async updateParticipant(participantId, fields) {
       const columnMap = {
+        clientId: 'client_id',
         displayName: 'display_name',
+        role: 'role',
+        tokenHash: 'token_hash',
         connectionState: 'connection_state',
         playerState: 'player_state',
         socketId: 'socket_id',
-        lastSeenAtMs: 'last_seen_at_ms'
+        lastSeenAtMs: 'last_seen_at_ms',
+        disconnectedAtMs: 'disconnected_at_ms'
       };
       const sets = [];
       const values = [];
       for (const [key, value] of Object.entries(fields)) {
-        if (columnMap[key]) {
+        if (columnMap[key] !== undefined && value !== undefined) {
           sets.push(`${columnMap[key]} = ?`);
-          values.push(value ?? null);
+          values.push(value);
         }
       }
       if (sets.length === 0) return this.getParticipantById(participantId);
@@ -357,9 +403,9 @@ export async function createSqliteDb(sqlitePath) {
     async markAllParticipantsReconnecting(nowMs) {
       db.prepare(`
         UPDATE participants
-        SET connection_state = 'reconnecting', socket_id = NULL, last_seen_at_ms = ?
+        SET connection_state = 'reconnecting', socket_id = NULL, last_seen_at_ms = ?, disconnected_at_ms = COALESCE(disconnected_at_ms, ?)
         WHERE connection_state = 'online'
-      `).run(nowMs);
+      `).run(nowMs, nowMs);
     },
 
     async listQueue(roomId) {
@@ -409,6 +455,45 @@ export async function createSqliteDb(sqlitePath) {
           );
           nextPos += 1;
         }
+        db.exec('COMMIT');
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+
+      return this.listQueue(roomId);
+    },
+
+    async insertQueueItemAt(roomId, item, position) {
+      const current = await this.listQueue(roomId);
+      const targetPos = Math.max(0, Math.min(current.length, Math.floor(Number(position || 0))));
+      const ids = current.map((q) => q.id);
+
+      db.exec('BEGIN');
+      try {
+        db.prepare(`
+          INSERT INTO queue_items (
+            id, room_id, video_id, title, channel_title, thumbnail_url,
+            duration_sec, position, added_by_name, source, created_at_ms
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          item.id,
+          roomId,
+          item.videoId,
+          item.title,
+          item.channelTitle,
+          item.thumbnailUrl,
+          item.durationSec,
+          targetPos,
+          item.addedByName,
+          item.source,
+          item.createdAtMs
+        );
+        ids.splice(targetPos, 0, item.id);
+        const updateStmt = db.prepare(
+          'UPDATE queue_items SET position = ? WHERE room_id = ? AND id = ?'
+        );
+        ids.forEach((id, idx) => updateStmt.run(idx, roomId, id));
         db.exec('COMMIT');
       } catch (err) {
         db.exec('ROLLBACK');

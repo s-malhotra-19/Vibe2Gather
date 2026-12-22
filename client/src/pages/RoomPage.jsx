@@ -8,8 +8,7 @@ import {
   MessageSquare,
   Radio,
   Search,
-  Sparkles,
-  Users
+  Sparkles
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -63,12 +62,26 @@ export function RoomPage() {
   const [mobilePane, setMobilePane] = useState('player');
   const [toasts, setToasts] = useState([]);
 
-  const addToast = useCallback((message, type = 'info') => {
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const addToast = useCallback((message, type = 'info', options = {}) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setToasts((prev) => [...prev.slice(-3), { id, message, type }]);
+    const durationMs = Number(options.durationMs || 3800);
+    setToasts((prev) => [
+      ...prev.slice(-3),
+      {
+        id,
+        message,
+        type,
+        actionLabel: options.actionLabel || null,
+        onAction: options.onAction || null
+      }
+    ]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3800);
+    }, durationMs);
   }, []);
 
   const handleSessionInvalid = useCallback(
@@ -82,7 +95,7 @@ export function RoomPage() {
     [inviteToken]
   );
 
-  // If user navigated via an invite link without an active session token, look up room metadata
+  // If no active session token in this browser, check room metadata & auto-resume if within 2 min
   useEffect(() => {
     if (session) return undefined;
     let cancelled = false;
@@ -91,11 +104,29 @@ export function RoomPage() {
 
     api
       .lookupRoom(inviteToken)
-      .then((info) => {
-        if (!cancelled) {
-          setLookupInfo(info);
-          setLookupLoading(false);
+      .then(async (info) => {
+        if (cancelled) return;
+        if (info.canResume && info.resumeName) {
+          try {
+            const resumed = await api.joinRoom(info.inviteToken, info.resumeName);
+            const saved = {
+              participantToken: resumed.participantToken,
+              participantId: resumed.participant.id,
+              role: resumed.participant.role,
+              displayName: resumed.participant.displayName
+            };
+            saveRoomSession(resumed.room.inviteToken, saved);
+            if (!cancelled) {
+              setSession(saved);
+              setLookupLoading(false);
+            }
+            return;
+          } catch {
+            // Fall through to normal join screen if resume fails
+          }
         }
+        setLookupInfo(info);
+        setLookupLoading(false);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -229,6 +260,7 @@ export function RoomPage() {
       setMobilePane={setMobilePane}
       toasts={toasts}
       addToast={addToast}
+      dismissToast={dismissToast}
       onSessionInvalid={handleSessionInvalid}
       onLeft={() => {
         clearRoomSession(inviteToken);
@@ -247,6 +279,7 @@ function ActiveRoomView({
   setMobilePane,
   toasts,
   addToast,
+  dismissToast,
   onSessionInvalid,
   onLeft
 }) {
@@ -260,6 +293,7 @@ function ActiveRoomView({
     queue,
     playback,
     messages,
+    reactions,
     youtubeConfigured,
     recommendations,
     recsLoading,
@@ -327,19 +361,11 @@ function ActiveRoomView({
   };
 
   const handleAddTrack = async (track, playNow = false) => {
-    const res = await actions.addTrack(track, playNow);
-    if (res?.ok) {
-      addToast(playNow ? `Now playing: ${track.title}` : `Queued: ${track.title}`, 'success');
-    }
-    return res;
+    return actions.addTrack(track, playNow);
   };
 
   const handleAddBatch = async (tracks, playNow = false) => {
-    const res = await actions.addTracksBatch(tracks, playNow);
-    if (res?.ok) {
-      addToast(`Added ${tracks.length} tracks to the queue`, 'success');
-    }
-    return res;
+    return actions.addTracksBatch(tracks, playNow);
   };
 
   const handleResync = async () => {
@@ -357,6 +383,15 @@ function ActiveRoomView({
 
   return (
     <div className="room-shell" data-genre={activeGenre}>
+      {/* Exclusive slowly drifting clouds at the bottom for the romantic theme only */}
+      {activeGenre === 'romantic' && (
+        <div className="romantic-clouds" aria-hidden="true">
+          <div className="romantic-cloud c1" />
+          <div className="romantic-cloud c2" />
+          <div className="romantic-cloud c3" />
+        </div>
+      )}
+
       <Header
         room={room}
         connectionStatus={connectionStatus}
@@ -430,42 +465,43 @@ function ActiveRoomView({
                 <span className="tab-count">{queue.length}</span>
               </button>
 
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'search'}
+                className={`tab-btn ${activeTab === 'search' ? 'active' : ''}`}
+                onClick={() => setActiveTab('search')}
+              >
+                <Search size={15} /> Search
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'import'}
+                className={`tab-btn ${activeTab === 'import' ? 'active' : ''}`}
+                onClick={() => setActiveTab('import')}
+              >
+                <ListPlus size={15} /> Import Playlist
+              </button>
+
               {isHost && (
-                <>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'search'}
-                    className={`tab-btn ${activeTab === 'search' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('search')}
-                  >
-                    <Search size={15} /> Search
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'import'}
-                    className={`tab-btn ${activeTab === 'import' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('import')}
-                  >
-                    <ListPlus size={15} /> Import Playlist
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'genres'}
-                    className={`tab-btn ${activeTab === 'genres' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('genres')}
-                  >
-                    <Sparkles size={15} /> Genres &amp; Picks
-                  </button>
-                </>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'genres'}
+                  className={`tab-btn ${activeTab === 'genres' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('genres')}
+                >
+                  <Sparkles size={15} /> Genres &amp; Picks
+                </button>
               )}
             </div>
 
             <div className="tab-body">
               {activeTab === 'queue' && (
                 <QueuePanel
+                  genre={activeGenre}
                   queue={queue}
                   currentQueueItemId={playback?.currentQueueItemId}
                   isHost={isHost}
@@ -476,7 +512,7 @@ function ActiveRoomView({
                 />
               )}
 
-              {isHost && activeTab === 'search' && (
+              {activeTab === 'search' && (
                 <SearchPanel
                   inviteToken={inviteToken}
                   participantToken={session.participantToken}
@@ -485,7 +521,7 @@ function ActiveRoomView({
                 />
               )}
 
-              {isHost && activeTab === 'import' && (
+              {activeTab === 'import' && (
                 <PlaylistImportPanel
                   inviteToken={inviteToken}
                   participantToken={session.participantToken}
@@ -519,13 +555,15 @@ function ActiveRoomView({
           <ChatPanel
             genre={activeGenre}
             messages={messages}
+            reactions={reactions}
             youId={you?.id || session.participantId}
             onSendMessage={actions.sendMessage}
+            onSendReaction={actions.sendReaction}
           />
         </aside>
       </main>
 
-      <ToastStack toasts={toasts} />
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 }

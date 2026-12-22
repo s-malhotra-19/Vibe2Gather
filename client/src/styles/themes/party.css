@@ -1,0 +1,65 @@
+/* =================================================================
+   PARTY — Rooftop Mirrorball & Midnight Confetti
+   Electric fuchsia, champagne gold & warm rooftop club glow.
+   ================================================================= */
+
+[data-genre='party'] {
+  --theme-accent: #e879f9;
+  --theme-secondary: #facc15;
+  --theme-glow: rgba(232, 121, 249, 0.3);
+  --theme-room-bg:
+    radial-gradient(ellipse at 14% 12%, rgba(250, 204, 21, 0.18), transparent 42%),
+    radial-gradient(ellipse at 86% 14%, rgba(232, 121, 249, 0.24), transparent 46%),
+    radial-gradient(ellipse at 50% 94%, rgba(45, 212, 191, 0.14), transparent 50%),
+    linear-gradient(165deg, #160c2b 0%, #0b0719 100%);
+  --theme-card-bg: linear-gradient(165deg, rgba(27, 14, 48, 0.9), rgba(14, 9, 30, 0.95));
+  --theme-chat-bg:
+    radial-gradient(circle at 12% 10%, rgba(250, 204, 21, 0.16), transparent 45%),
+    radial-gradient(circle at 88% 82%, rgba(232, 121, 249, 0.22), transparent 50%),
+    linear-gradient(165deg, #1c1032 0%, #0d0820 100%);
+  --theme-header-bg: rgba(232, 121, 249, 0.13);
+  --theme-border: rgba(232, 121, 249, 0.42);
+  --theme-border-strong: rgba(250, 204, 21, 0.56);
+  --theme-bubble-bg: rgba(255, 255, 255, 0.085);
+  --theme-bubble-self: linear-gradient(135deg, rgba(232, 121, 249, 0.38), rgba(250, 204, 21, 0.26));
+  --theme-bubble-border: rgba(250, 204, 21, 0.42);
+  --theme-text: #fdf4ff;
+  --theme-muted: #d8b4fe;
+  --theme-heading-font: var(--font-display);
+  --theme-display-font: var(--font-display);
+  --theme-input-bg: rgba(16, 10, 30, 0.88);
+  --theme-radius: 18px;
+  --theme-btn-radius: 999px;
+  --theme-track-radius: 14px;
+  --theme-frame-radius: 20px;
+  --theme-frame-border: 1px solid rgba(250, 204, 21, 0.45);
+  --theme-frame-shadow:
+    0 0 0 3px rgba(232, 121, 249, 0.14),
+    0 24px 58px rgba(0, 0, 0, 0.62),
+    0 0 50px -16px rgba(232, 121, 249, 0.46);
+}
+
+[data-genre='party'] .room-shell::before {
+  background:
+    radial-gradient(circle at 20% 25%, rgba(250, 204, 21, 0.18) 0 2px, transparent 3px),
+    radial-gradient(circle at 75% 18%, rgba(232, 121, 249, 0.22) 0 2px, transparent 3px),
+    radial-gradient(circle at 48% 68%, rgba(45, 212, 191, 0.16) 0 2px, transparent 3px),
+    radial-gradient(circle at 86% 62%, rgba(250, 204, 21, 0.16) 0 1.8px, transparent 2.8px);
+  animation: partySparkle 10s ease-in-out infinite alternate;
+}
+
+[data-genre='party'] .track-row.active {
+  background: linear-gradient(100deg, rgba(232, 121, 249, 0.24), rgba(250, 204, 21, 0.16));
+  border-color: rgba(250, 204, 21, 0.54);
+}
+
+[data-genre='party'] .track-index {
+  font-family: var(--font-display);
+  color: #facc15;
+  font-weight: 700;
+}
+
+@keyframes partySparkle {
+  0% { transform: scale(1); opacity: 0.5; }
+  100% { transform: scale(1.03); opacity: 0.9; }
+}

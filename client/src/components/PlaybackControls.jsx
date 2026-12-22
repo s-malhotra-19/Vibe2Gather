@@ -1,11 +1,11 @@
 import {
   Crown,
-  Headphones,
   Pause,
   Play,
   RefreshCw,
   SkipBack,
   SkipForward,
+  Users,
   Volume2,
   VolumeX
 } from 'lucide-react';
@@ -36,7 +36,7 @@ export function PlaybackControls({
 
   const commitSeek = (value) => {
     setDraggingSec(null);
-    if (isHost && hasVideo) {
+    if (hasVideo) {
       onSeek(Number(value));
     }
   };
@@ -57,11 +57,11 @@ export function PlaybackControls({
 
         {isHost ? (
           <span className="host-badge">
-            <Crown size={13} /> Host Controls
+            <Crown size={13} /> Host
           </span>
         ) : (
           <span className="guest-badge">
-            <Headphones size={13} /> Synced Listener
+            <Users size={13} /> Shared Controls
           </span>
         )}
       </div>
@@ -75,7 +75,7 @@ export function PlaybackControls({
           max={Math.max(1, durationSec)}
           step={1}
           value={Math.min(displayTime, Math.max(1, durationSec))}
-          disabled={!isHost || !hasVideo || durationSec <= 0}
+          disabled={!hasVideo || durationSec <= 0}
           aria-label="Playback position"
           onChange={(e) => setDraggingSec(Number(e.target.value))}
           onMouseUp={(e) => commitSeek(e.currentTarget.value)}
@@ -89,66 +89,54 @@ export function PlaybackControls({
 
       <div className="transport-row">
         <div className="transport-buttons">
-          {isHost ? (
-            <>
-              <button
-                type="button"
-                className="btn btn-secondary btn-icon"
-                onClick={onPrev}
-                disabled={!hasVideo && queueCount === 0}
-                title="Previous song"
-                aria-label="Previous song"
-              >
-                <SkipBack size={17} />
-              </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-icon"
+            onClick={onPrev}
+            disabled={!hasVideo && queueCount === 0}
+            title="Previous song"
+            aria-label="Previous song"
+          >
+            <SkipBack size={17} />
+          </button>
 
-              <button
-                type="button"
-                className="play-fab"
-                onClick={() => (isPlaying ? onPause(localTimeSec) : onPlay(null))}
-                disabled={!hasVideo && queueCount === 0}
-                title={isPlaying ? 'Pause for everyone' : 'Play for everyone'}
-                aria-label={isPlaying ? 'Pause' : 'Play'}
-              >
-                {isPlaying ? <Pause size={20} /> : <Play size={20} style={{ marginLeft: 2 }} />}
-              </button>
+          <button
+            type="button"
+            className="play-fab"
+            onClick={() => (isPlaying ? onPause(localTimeSec) : onPlay(null))}
+            disabled={!hasVideo && queueCount === 0}
+            title={isPlaying ? 'Pause for everyone' : 'Play for everyone'}
+            aria-label={isPlaying ? 'Pause' : 'Play'}
+          >
+            {isPlaying ? <Pause size={20} /> : <Play size={20} style={{ marginLeft: 2 }} />}
+          </button>
 
-              <button
-                type="button"
-                className="btn btn-secondary btn-icon"
-                onClick={onNext}
-                disabled={queueCount === 0}
-                title="Next song"
-                aria-label="Next song"
-              >
-                <SkipForward size={17} />
-              </button>
-            </>
-          ) : (
+          <button
+            type="button"
+            className="btn btn-secondary btn-icon"
+            onClick={onNext}
+            disabled={queueCount === 0}
+            title="Next song"
+            aria-label="Next song"
+          >
+            <SkipForward size={17} />
+          </button>
+
+          {hasVideo && (
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="btn btn-ghost btn-sm"
               onClick={onResync}
-              disabled={!hasVideo}
-              title="Snap player back to server playback position"
+              title="Snap player back to room clock"
+              aria-label="Resync player"
             >
-              <RefreshCw size={14} /> Resync Player
+              <RefreshCw size={14} />
+              <span className="hide-sm">Sync</span>
             </button>
           )}
         </div>
 
         <div className="volume-group">
-          {isHost && hasVideo && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-icon"
-              onClick={onResync}
-              title="Resync my player"
-              aria-label="Resync"
-            >
-              <RefreshCw size={15} />
-            </button>
-          )}
           <button
             type="button"
             className="btn btn-ghost btn-icon"

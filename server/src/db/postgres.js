@@ -35,6 +35,7 @@ function mapParticipant(row) {
   return {
     id: row.id,
     roomId: row.room_id,
+    clientId: row.client_id || null,
     displayName: row.display_name,
     role: row.role,
     tokenHash: row.token_hash,
@@ -43,7 +44,8 @@ function mapParticipant(row) {
     playerState: row.player_state,
     socketId: row.socket_id,
     joinedAtMs: Number(row.joined_at_ms || 0),
-    lastSeenAtMs: Number(row.last_seen_at_ms || 0)
+    lastSeenAtMs: Number(row.last_seen_at_ms || 0),
+    disconnectedAtMs: row.disconnected_at_ms ? Number(row.disconnected_at_ms) : null
   };
 }
 
@@ -204,14 +206,15 @@ export async function createPostgresDb(connectionString) {
       const { rows } = await pool.query(
         `
         INSERT INTO participants (
-          id, room_id, display_name, role, token_hash, avatar_color,
-          connection_state, player_state, socket_id, joined_at_ms, last_seen_at_ms
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+          id, room_id, client_id, display_name, role, token_hash, avatar_color,
+          connection_state, player_state, socket_id, joined_at_ms, last_seen_at_ms, disconnected_at_ms
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
         RETURNING *
         `,
         [
           participant.id,
           participant.roomId,
+          participant.clientId ?? null,
           participant.displayName,
           participant.role,
           participant.tokenHash,
@@ -220,7 +223,8 @@ export async function createPostgresDb(connectionString) {
           participant.playerState,
           participant.socketId ?? null,
           participant.joinedAtMs,
-          participant.lastSeenAtMs
+          participant.lastSeenAtMs,
+          participant.disconnectedAtMs ?? null
         ]
       );
       return mapParticipant(rows[0]);
@@ -233,12 +237,26 @@ export async function createPostgresDb(connectionString) {
       return mapParticipant(rows[0]);
     },
 
+    async getParticipantByClientId(roomId, clientId) {
+      if (!clientId) return null;
+      const { rows } = await pool.query(
+        `
+        SELECT * FROM participants
+        WHERE room_id = $1 AND client_id = $2 AND connection_state != 'left'
+        ORDER BY last_seen_at_ms DESC
+        LIMIT 1
+        `,
+        [roomId, clientId]
+      );
+      return mapParticipant(rows[0]);
+    },
+
     async getParticipantById(id) {
       const { rows } = await pool.query('SELECT * FROM participants WHERE id = $1', [id]);
       return mapParticipant(rows[0]);
     },
 
-    async listActiveParticipants(roomId, reconnectGraceMs = 5 * 60 * 1000) {
+    async listActiveParticipants(roomId, reconnectGraceMs = 2 * 60 * 1000) {
       const cutoff = Date.now() - reconnectGraceMs;
       const { rows } = await pool.query(
         `
@@ -246,12 +264,24 @@ export async function createPostgresDb(connectionString) {
         WHERE room_id = $1
           AND (
             connection_state = 'online'
-            OR (connection_state = 'reconnecting' AND last_seen_at_ms >= $2)
-            OR (role = 'host' AND connection_state != 'left')
+            OR (connection_state = 'reconnecting' AND COALESCE(disconnected_at_ms, last_seen_at_ms) >= $2)
           )
         ORDER BY CASE WHEN role = 'host' THEN 0 ELSE 1 END, joined_at_ms ASC
         `,
         [roomId, cutoff]
+      );
+      return rows.map(mapParticipant);
+    },
+
+    async listExpiredReconnecting(reconnectGraceMs = 2 * 60 * 1000, nowMs = Date.now()) {
+      const cutoff = nowMs - reconnectGraceMs;
+      const { rows } = await pool.query(
+        `
+        SELECT * FROM participants
+        WHERE connection_state = 'reconnecting'
+          AND COALESCE(disconnected_at_ms, last_seen_at_ms) < $1
+        `,
+        [cutoff]
       );
       return rows.map(mapParticipant);
     },
@@ -264,8 +294,7 @@ export async function createPostgresDb(connectionString) {
         WHERE room_id = $1
           AND (
             connection_state = 'online'
-            OR (connection_state = 'reconnecting' AND last_seen_at_ms >= $2)
-            OR (role = 'host' AND connection_state != 'left')
+            OR (connection_state = 'reconnecting' AND COALESCE(disconnected_at_ms, last_seen_at_ms) >= $2)
           )
         `,
         [roomId, cutoff]
@@ -275,19 +304,23 @@ export async function createPostgresDb(connectionString) {
 
     async updateParticipant(participantId, fields) {
       const columnMap = {
+        clientId: 'client_id',
         displayName: 'display_name',
+        role: 'role',
+        tokenHash: 'token_hash',
         connectionState: 'connection_state',
         playerState: 'player_state',
         socketId: 'socket_id',
-        lastSeenAtMs: 'last_seen_at_ms'
+        lastSeenAtMs: 'last_seen_at_ms',
+        disconnectedAtMs: 'disconnected_at_ms'
       };
       const sets = [];
       const values = [];
       let idx = 1;
       for (const [key, value] of Object.entries(fields)) {
-        if (columnMap[key]) {
+        if (columnMap[key] !== undefined && value !== undefined) {
           sets.push(`${columnMap[key]} = $${idx}`);
-          values.push(value ?? null);
+          values.push(value);
           idx += 1;
         }
       }
@@ -304,7 +337,7 @@ export async function createPostgresDb(connectionString) {
       await pool.query(
         `
         UPDATE participants
-        SET connection_state = 'reconnecting', socket_id = NULL, last_seen_at_ms = $1
+        SET connection_state = 'reconnecting', socket_id = NULL, last_seen_at_ms = $1, disconnected_at_ms = COALESCE(disconnected_at_ms, $1)
         WHERE connection_state = 'online'
         `,
         [nowMs]
@@ -360,6 +393,51 @@ export async function createPostgresDb(connectionString) {
             ]
           );
           nextPos += 1;
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+      return this.listQueue(roomId);
+    },
+
+    async insertQueueItemAt(roomId, item, position) {
+      const current = await this.listQueue(roomId);
+      const targetPos = Math.max(0, Math.min(current.length, Math.floor(Number(position || 0))));
+      const ids = current.map((q) => q.id);
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          `
+          INSERT INTO queue_items (
+            id, room_id, video_id, title, channel_title, thumbnail_url,
+            duration_sec, position, added_by_name, source, created_at_ms
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+          `,
+          [
+            item.id,
+            roomId,
+            item.videoId,
+            item.title,
+            item.channelTitle,
+            item.thumbnailUrl,
+            item.durationSec,
+            targetPos,
+            item.addedByName,
+            item.source,
+            item.createdAtMs
+          ]
+        );
+        ids.splice(targetPos, 0, item.id);
+        for (let idx = 0; idx < ids.length; idx += 1) {
+          await client.query(
+            'UPDATE queue_items SET position = $1 WHERE room_id = $2 AND id = $3',
+            [idx, roomId, ids[idx]]
+          );
         }
         await client.query('COMMIT');
       } catch (err) {

@@ -1,0 +1,51 @@
+@import './romantic.css';
+@import './chill.css';
+@import './hip-hop.css';
+@import './pop.css';
+@import './rock.css';
+@import './edm.css';
+@import './classical.css';
+@import './sad.css';
+@import './lofi.css';
+@import './party.css';
+
+/* Shared ambient backdrop layer used by theme CSS files */
+.room-shell {
+  position: relative;
+  background: var(--theme-room-bg, var(--bg-base));
+  isolation: isolate;
+}
+
+.room-shell::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.8;
+  transition: opacity 0.6s ease;
+}
+
+.room-header,
+.room-main,
+.mobile-pane-switcher {
+  position: relative;
+  z-index: 1;
+}
+
+/* Reduced motion accessibility: disable all ambient & transition animations */
+@media (prefers-reduced-motion: reduce) {
+  .room-shell::before,
+  .romantic-cloud,
+  .reaction-float,
+  .spin,
+  .status-dot.reconnecting,
+  .toast {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

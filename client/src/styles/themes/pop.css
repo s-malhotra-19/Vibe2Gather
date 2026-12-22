@@ -1,0 +1,68 @@
+/* =================================================================
+   POP — Backstage Greenroom & Glossy Chart Stage
+   Bright spotlights, electric magenta/sky contrast & sticker energy.
+   ================================================================= */
+
+[data-genre='pop'] {
+  --theme-accent: #ff6ec7;
+  --theme-secondary: #38bdf8;
+  --theme-glow: rgba(255, 110, 199, 0.28);
+  --theme-room-bg:
+    radial-gradient(circle at 12% 12%, rgba(56, 189, 248, 0.22), transparent 42%),
+    radial-gradient(circle at 88% 18%, rgba(255, 110, 199, 0.24), transparent 42%),
+    radial-gradient(circle at 50% 95%, rgba(253, 224, 71, 0.12), transparent 48%),
+    linear-gradient(165deg, #1b102f 0%, #100d24 100%);
+  --theme-card-bg: linear-gradient(160deg, rgba(31, 18, 52, 0.88), rgba(18, 14, 38, 0.94));
+  --theme-chat-bg:
+    radial-gradient(circle at 10% 10%, rgba(56, 189, 248, 0.18), transparent 48%),
+    radial-gradient(circle at 90% 85%, rgba(255, 110, 199, 0.2), transparent 48%),
+    linear-gradient(165deg, #1d1233 0%, #121126 100%);
+  --theme-header-bg: rgba(255, 110, 199, 0.12);
+  --theme-border: rgba(255, 110, 199, 0.36);
+  --theme-border-strong: rgba(56, 189, 248, 0.54);
+  --theme-bubble-bg: rgba(255, 255, 255, 0.09);
+  --theme-bubble-self: linear-gradient(135deg, rgba(255, 110, 199, 0.36), rgba(56, 189, 248, 0.34));
+  --theme-bubble-border: rgba(56, 189, 248, 0.45);
+  --theme-text: #fff7ff;
+  --theme-muted: #d4bde8;
+  --theme-heading-font: var(--font-pop);
+  --theme-display-font: var(--font-pop);
+  --theme-input-bg: rgba(16, 12, 32, 0.88);
+  --theme-radius: 22px;
+  --theme-btn-radius: 999px;
+  --theme-track-radius: 18px;
+  --theme-frame-radius: 22px;
+  --theme-frame-border: 2px solid transparent;
+  --theme-frame-shadow:
+    0 0 0 2px rgba(255, 110, 199, 0.45),
+    0 0 0 5px rgba(56, 189, 248, 0.18),
+    0 22px 54px rgba(0, 0, 0, 0.58);
+}
+
+[data-genre='pop'] .room-shell::before {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 26px 26px;
+  opacity: 0.55;
+  animation: popDrift 26s linear infinite;
+}
+
+[data-genre='pop'] .track-row {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 110, 199, 0.18);
+}
+
+[data-genre='pop'] .track-row.active {
+  background: linear-gradient(110deg, rgba(255, 110, 199, 0.24), rgba(56, 189, 248, 0.2));
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+[data-genre='pop'] .track-index {
+  font-family: var(--font-pop);
+  color: #fde047;
+  font-weight: 700;
+}
+
+@keyframes popDrift {
+  0% { background-position: 0 0; }
+  100% { background-position: 52px 52px; }
+}
