@@ -1,106 +1,324 @@
 /* =================================================================
-   ROMANTIC — Twilight Rooftop & Rose Letters
-   Warm velvet dusk, champagne brass & blush stationery.
-   Includes slowly drifting clouds along the bottom (exclusive).
+   ROMANTIC — Moonlight Drive-In ♥
+   Velvet plum sky, string lights, cream stationery, vinyl heart,
+   slow sky lanterns & exclusive slowly drifting clouds at bottom.
    ================================================================= */
 
 [data-genre='romantic'] {
-  --theme-accent: #ff6b98;
-  --theme-secondary: #e11d48;
-  --theme-tertiary: #f6c4a8;
-  --theme-glow: rgba(255, 107, 152, 0.28);
+  --theme-accent: #f9c5d5;
+  --theme-secondary: #c93b6b;
+  --theme-glow: rgba(249, 197, 213, 0.34);
   --theme-room-bg:
-    radial-gradient(ellipse at 18% 0%, rgba(255, 107, 152, 0.22), transparent 48%),
-    radial-gradient(ellipse at 86% 14%, rgba(246, 196, 168, 0.14), transparent 44%),
-    radial-gradient(ellipse at 50% 98%, rgba(225, 29, 72, 0.2), transparent 52%),
-    linear-gradient(180deg, #1b0c16 0%, #130811 55%, #1d0d17 100%);
-  --theme-card-bg: linear-gradient(165deg, rgba(38, 17, 29, 0.9), rgba(22, 10, 18, 0.94));
-  --theme-chat-bg:
-    radial-gradient(circle at 90% 8%, rgba(255, 107, 152, 0.18), transparent 52%),
-    radial-gradient(circle at 10% 90%, rgba(246, 196, 168, 0.08), transparent 48%),
-    linear-gradient(170deg, #27111e 0%, #160a13 100%);
-  --theme-header-bg: rgba(255, 107, 152, 0.11);
-  --theme-border: rgba(255, 148, 182, 0.32);
-  --theme-border-strong: rgba(255, 107, 152, 0.5);
-  --theme-bubble-bg: rgba(255, 214, 228, 0.09);
-  --theme-bubble-self: linear-gradient(135deg, rgba(255, 107, 152, 0.38), rgba(190, 18, 60, 0.36));
-  --theme-bubble-border: rgba(255, 148, 182, 0.42);
-  --theme-text: #fff3f6;
-  --theme-muted: #e0aec0;
+    radial-gradient(ellipse at 50% 6%, rgba(255, 194, 150, 0.2), transparent 46%),
+    radial-gradient(ellipse at 20% 82%, rgba(201, 59, 107, 0.32), transparent 52%),
+    linear-gradient(180deg, #210f2c 0%, #3d183b 48%, #67234b 84%, #2b1026 100%);
+  --theme-card-bg: #2a1230;
+  --theme-card-text: #fff5f8;
+  --theme-card-muted: #dfbad0;
+  --theme-queue-bg: #fff8f2;
+  --theme-queue-text: #3a1830;
+  --theme-queue-muted: #7f536c;
+  --theme-active-row-bg: transparent;
+  --theme-active-row-text: #c93b6b;
+  --theme-chat-bg: transparent;
+  --theme-header-bg: rgba(34, 14, 38, 0.72);
+  --theme-header-text: #fff6fa;
+  --theme-border: rgba(249, 197, 213, 0.36);
+  --theme-border-strong: rgba(255, 224, 180, 0.56);
+  --theme-bubble-bg: #fff8f2;
+  --theme-bubble-text: #361428;
+  --theme-bubble-self: #f9c5d5;
+  --theme-bubble-self-text: #3b1328;
+  --theme-bubble-border: rgba(249, 197, 213, 0.7);
+  --theme-text: #fff6fa;
+  --theme-muted: #dfbad0;
+  --theme-btn-text: #341124;
   --theme-heading-font: var(--font-serif);
   --theme-display-font: var(--font-serif);
-  --theme-letter-spacing: 0.01em;
-  --theme-input-bg: rgba(28, 11, 21, 0.88);
-  --theme-radius: 20px;
+  --theme-input-bg: rgba(25, 10, 29, 0.76);
+  --theme-input-text: #fff6fa;
+  --theme-radius: 6px;
   --theme-btn-radius: 999px;
-  --theme-track-radius: 16px;
+  --theme-track-radius: 8px;
   --theme-frame-radius: 22px;
-  --theme-frame-border: 1px solid rgba(246, 196, 168, 0.36);
+  --theme-frame-border: 2px solid rgba(255, 216, 166, 0.65);
   --theme-frame-shadow:
-    0 0 0 4px rgba(255, 107, 152, 0.08),
-    0 24px 60px rgba(0, 0, 0, 0.62),
-    0 0 55px -16px rgba(255, 107, 152, 0.35);
-}
-
-[data-genre='romantic'] .room-shell::before {
-  background:
-    radial-gradient(circle at 22% 24%, rgba(255, 232, 238, 0.28) 0 1px, transparent 2px),
-    radial-gradient(circle at 68% 12%, rgba(255, 210, 224, 0.32) 0 1.4px, transparent 2.4px),
-    radial-gradient(circle at 82% 38%, rgba(246, 196, 168, 0.22) 0 1px, transparent 2px),
-    radial-gradient(circle at 41% 19%, rgba(255, 232, 238, 0.2) 0 1px, transparent 2px),
-    radial-gradient(circle at 12% 48%, rgba(255, 168, 196, 0.2) 0 1.3px, transparent 2.5px);
-  animation: romanticTwinkle 9s ease-in-out infinite alternate;
+    0 0 0 5px rgba(249, 197, 213, 0.08),
+    0 24px 58px rgba(10, 3, 14, 0.66),
+    0 0 46px -14px rgba(255, 206, 152, 0.42);
 }
 
 [data-genre='romantic'] .room-title {
   font-family: var(--font-serif);
   font-style: italic;
-  letter-spacing: 0.01em;
+  font-size: 1.24rem;
 }
 
-[data-genre='romantic'] .track-row {
-  background: linear-gradient(120deg, rgba(255, 214, 228, 0.05), rgba(38, 16, 28, 0.45));
-  border-color: rgba(255, 148, 182, 0.16);
+/* Warm string-light dots above the video frame (strictly outside iframe) */
+[data-genre='romantic'] .player-card {
+  position: relative;
+  overflow: visible;
 }
 
-[data-genre='romantic'] .track-row.active {
-  background: linear-gradient(120deg, rgba(255, 107, 152, 0.22), rgba(225, 29, 72, 0.16));
-  border-color: rgba(246, 196, 168, 0.5);
-  box-shadow: inset 3px 0 0 #ff6b98, 0 8px 24px -10px rgba(255, 107, 152, 0.45);
+[data-genre='romantic'] .player-card::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 24px;
+  right: 24px;
+  height: 12px;
+  pointer-events: none;
+  background-image: radial-gradient(circle, #ffe4aa 0 3px, rgba(255, 210, 130, 0.45) 4.5px, transparent 8px);
+  background-size: 56px 12px;
+  background-repeat: repeat-x;
+  animation: romLights 4.8s ease-in-out infinite alternate;
+  z-index: 3;
 }
 
-[data-genre='romantic'] .track-index {
+[data-genre='romantic'] .player-frame-wrap {
+  border-radius: 20px 20px 0 0;
+}
+
+/* Tilted cream stationery song list ("Side A: songs for us") */
+[data-genre='romantic'] .queue-card {
+  background: #fff8f2;
+  color: #3a1830;
+  border: 1px solid rgba(249, 197, 213, 0.8);
+  box-shadow: 0 20px 44px rgba(12, 3, 16, 0.46);
+  transform: rotate(-0.5deg);
+}
+
+[data-genre='romantic'] .queue-card .tabs-bar {
+  border-bottom-color: rgba(127, 83, 108, 0.22);
+}
+
+[data-genre='romantic'] .queue-card .tab-btn {
+  color: #6f475e;
+}
+
+[data-genre='romantic'] .queue-card .tab-btn.active {
+  color: #b82d5e;
+  background: rgba(249, 197, 213, 0.42);
+  border-color: rgba(201, 59, 107, 0.35);
+}
+
+[data-genre='romantic'] .queue-card .tab-count {
+  background: rgba(201, 59, 107, 0.16);
+  color: #8f2247;
+}
+
+[data-genre='romantic'] .queue-card .track-row {
+  background: transparent;
+  border: none;
+  border-bottom: 1px dashed rgba(127, 83, 108, 0.28);
+  border-radius: 0;
+  color: #3a1830;
+}
+
+[data-genre='romantic'] .queue-card .track-row:hover {
+  background: rgba(249, 197, 213, 0.25);
+}
+
+[data-genre='romantic'] .queue-card .track-row.active {
+  background: rgba(249, 197, 213, 0.35);
+  color: #b82d5e;
+  font-style: italic;
+}
+
+[data-genre='romantic'] .queue-card .track-sub {
+  color: #7f536c;
+}
+
+[data-genre='romantic'] .queue-card .track-index {
+  color: #c93b6b;
+  font-family: var(--font-serif);
+}
+
+[data-genre='romantic'] .queue-card .btn-ghost {
+  color: #6f475e;
+}
+
+[data-genre='romantic'] .queue-card .input {
+  background: #fff;
+  color: #3a1830;
+  border-color: rgba(127, 83, 108, 0.32);
+}
+
+[data-genre='romantic'] .queue-card .empty-state {
+  color: #7f536c;
+}
+
+[data-genre='romantic'] .queue-world-label {
+  font-family: 'Caveat', var(--font-serif);
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: #3a1830;
+}
+
+/* Spinning vinyl record shown beside Side A on desktop */
+.romantic-vinyl {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background:
+    radial-gradient(circle, #f9c5d5 0 21%, #1b171b 22% 24%, #100e11 24% 100%),
+    repeating-radial-gradient(circle, #181418 0 2px, #231e24 3px 5px);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52);
+  border: 2px solid rgba(255, 255, 255, 0.08);
+  animation: vinylSpin 14s linear infinite;
+}
+
+.romantic-vinyl::after {
+  content: '♥';
+  color: #3a1226;
+  font-size: 1.1rem;
+}
+
+.romantic-vinyl.paused {
+  animation-play-state: paused;
+}
+
+@keyframes vinylSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* Chat "Love notes" — floating tilted cream & blush paper strips */
+[data-genre='romantic'] .chat-panel {
+  background: rgba(34, 14, 38, 0.34);
+  backdrop-filter: blur(8px);
+  border: 1px dashed rgba(249, 197, 213, 0.34);
+  box-shadow: none;
+}
+
+[data-genre='romantic'] .chat-header {
+  background: transparent;
+  border-bottom: 1px dashed rgba(249, 197, 213, 0.28);
+}
+
+[data-genre='romantic'] .chat-title {
   font-family: var(--font-serif);
   font-style: italic;
-  color: #f6c4a8;
+  font-size: 1.26rem;
 }
 
 [data-genre='romantic'] .chat-bubble {
-  border-bottom-left-radius: 6px;
-}
-[data-genre='romantic'] .chat-bubble-wrap.self .chat-bubble {
-  border-bottom-left-radius: 20px;
-  border-bottom-right-radius: 6px;
+  background: #fff8f2;
+  color: #361428;
+  font-family: 'Caveat', var(--font-ui);
+  font-size: 1.12rem;
+  font-weight: 600;
+  border-radius: 3px;
+  border: none;
+  box-shadow: 0 6px 16px rgba(10, 2, 12, 0.3);
+  transform: rotate(-0.8deg);
 }
 
-/* Exclusive drifting clouds at the bottom of the romantic theme */
-.romantic-clouds {
-  position: fixed;
-  inset: auto 0 0 0;
-  height: 185px;
-  pointer-events: none;
-  z-index: 0;
+[data-genre='romantic'] .chat-bubble-wrap.self .chat-bubble {
+  background: #f9c5d5;
+  color: #3a1226;
+  transform: rotate(0.9deg);
+}
+
+[data-genre='romantic'] .chat-sender-row {
+  color: #f4d3e0;
+}
+
+/* Romantic background scene */
+.scene-romantic .rom-horizon {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 155px;
+  z-index: 2;
+}
+
+.rom-heart-pulse {
+  transform-origin: 778px 78px;
+  animation: romHeart 4.2s ease-in-out infinite;
+}
+
+@keyframes romHeart {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.16); opacity: 1; }
+}
+
+.rom-lanterns {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
-  opacity: 0.85;
+}
+
+.rom-lantern {
+  position: absolute;
+  bottom: 120px;
+  width: 18px;
+  height: 24px;
+  border-radius: 6px 6px 4px 4px;
+  background: linear-gradient(180deg, #ffdd9c 0%, #ff935e 100%);
+  box-shadow: 0 0 22px 6px rgba(255, 180, 108, 0.45);
+  opacity: 0.65;
+  animation: lanternFloat 28s linear infinite;
+}
+.rom-lantern.l1 { left: 10%; animation-duration: 32s; animation-delay: -4s; transform: scale(0.85); }
+.rom-lantern.l2 { left: 32%; animation-duration: 38s; animation-delay: -16s; transform: scale(0.7); }
+.rom-lantern.l3 { left: 48%; animation-duration: 30s; animation-delay: -22s; transform: scale(1.05); }
+.rom-lantern.l4 { left: 68%; animation-duration: 36s; animation-delay: -9s; transform: scale(0.8); }
+.rom-lantern.l5 { left: 82%; animation-duration: 34s; animation-delay: -27s; transform: scale(0.95); }
+.rom-lantern.l6 { left: 93%; animation-duration: 42s; animation-delay: -12s; transform: scale(0.65); }
+
+@keyframes lanternFloat {
+  0% { transform: translateY(30px) translateX(0); opacity: 0; }
+  12% { opacity: 0.72; }
+  85% { opacity: 0.6; }
+  100% { transform: translateY(-92vh) translateX(28px); opacity: 0; }
+}
+
+.rom-sparkles span {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #ffe8c8;
+  box-shadow: 0 0 8px #ffd1dc;
+  animation: romTwinkle 6s ease-in-out infinite alternate;
+}
+.rom-sparkles .s1 { top: 16%; left: 18%; }
+.rom-sparkles .s2 { top: 24%; left: 56%; animation-delay: -2s; }
+.rom-sparkles .s3 { top: 14%; left: 80%; animation-delay: -4s; }
+.rom-sparkles .s4 { top: 52%; left: 8%; animation-delay: -1s; }
+.rom-sparkles .s5 { top: 44%; left: 92%; animation-delay: -3s; }
+.rom-sparkles .s6 { top: 72%; left: 26%; animation-delay: -5s; }
+
+@keyframes romTwinkle {
+  0% { opacity: 0.25; transform: scale(0.85); }
+  100% { opacity: 0.9; transform: scale(1.25); }
+}
+
+@keyframes romLights {
+  0% { opacity: 0.65; }
+  100% { opacity: 1; }
+}
+
+/* Exclusive slowly drifting clouds at the bottom of Romantic */
+.romantic-clouds {
+  position: absolute;
+  inset: auto 0 18px 0;
+  height: 170px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .romantic-cloud {
   position: absolute;
-  bottom: -48px;
+  bottom: 0;
   border-radius: 999px;
   filter: blur(2px);
 }
-
 .romantic-cloud::before,
 .romantic-cloud::after {
   content: '';
@@ -108,70 +326,36 @@
   border-radius: 999px;
   background: inherit;
 }
-
 .romantic-cloud.c1 {
-  width: 340px;
-  height: 92px;
-  left: -120px;
-  background: linear-gradient(180deg, rgba(255, 178, 204, 0.2), rgba(145, 58, 92, 0.14));
-  animation: cloudDriftSlow 58s linear infinite;
+  width: 320px;
+  height: 82px;
+  background: linear-gradient(180deg, rgba(249, 197, 213, 0.24), rgba(140, 48, 88, 0.14));
+  animation: cloudDriftSlow 62s linear infinite;
 }
-.romantic-cloud.c1::before {
-  width: 140px;
-  height: 110px;
-  left: 48px;
-  top: -46px;
-}
-.romantic-cloud.c1::after {
-  width: 170px;
-  height: 128px;
-  right: 40px;
-  top: -58px;
-}
+.romantic-cloud.c1::before { width: 130px; height: 100px; left: 46px; top: -42px; }
+.romantic-cloud.c1::after { width: 155px; height: 112px; right: 38px; top: -50px; }
 
 .romantic-cloud.c2 {
-  width: 420px;
-  height: 108px;
-  left: 22%;
-  bottom: -64px;
-  background: linear-gradient(180deg, rgba(246, 196, 168, 0.16), rgba(120, 42, 74, 0.18));
-  animation: cloudDriftMed 74s linear infinite;
-  animation-delay: -18s;
+  width: 400px;
+  height: 98px;
+  bottom: -14px;
+  background: linear-gradient(180deg, rgba(255, 218, 196, 0.18), rgba(112, 36, 76, 0.18));
+  animation: cloudDriftMed 78s linear infinite;
+  animation-delay: -24s;
 }
-.romantic-cloud.c2::before {
-  width: 180px;
-  height: 128px;
-  left: 56px;
-  top: -52px;
-}
-.romantic-cloud.c2::after {
-  width: 150px;
-  height: 110px;
-  right: 64px;
-  top: -40px;
-}
+.romantic-cloud.c2::before { width: 165px; height: 118px; left: 52px; top: -48px; }
+.romantic-cloud.c2::after { width: 145px; height: 102px; right: 56px; top: -38px; }
 
 .romantic-cloud.c3 {
-  width: 300px;
-  height: 82px;
-  left: 60%;
-  bottom: -42px;
-  background: linear-gradient(180deg, rgba(255, 130, 170, 0.18), rgba(90, 26, 56, 0.2));
-  animation: cloudDriftSlow 66s linear infinite;
-  animation-delay: -32s;
+  width: 280px;
+  height: 76px;
+  bottom: 8px;
+  background: linear-gradient(180deg, rgba(235, 130, 170, 0.22), rgba(90, 26, 56, 0.2));
+  animation: cloudDriftSlow 68s linear infinite;
+  animation-delay: -38s;
 }
-.romantic-cloud.c3::before {
-  width: 120px;
-  height: 92px;
-  left: 42px;
-  top: -36px;
-}
-.romantic-cloud.c3::after {
-  width: 145px;
-  height: 104px;
-  right: 34px;
-  top: -44px;
-}
+.romantic-cloud.c3::before { width: 112px; height: 84px; left: 38px; top: -32px; }
+.romantic-cloud.c3::after { width: 136px; height: 96px; right: 32px; top: -40px; }
 
 @keyframes cloudDriftSlow {
   0% { transform: translateX(-35vw); }
@@ -181,9 +365,4 @@
 @keyframes cloudDriftMed {
   0% { transform: translateX(115vw); }
   100% { transform: translateX(-45vw); }
-}
-
-@keyframes romanticTwinkle {
-  0% { opacity: 0.45; }
-  100% { opacity: 0.9; }
 }

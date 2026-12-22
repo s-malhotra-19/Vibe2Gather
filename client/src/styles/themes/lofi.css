@@ -1,59 +1,152 @@
 /* =================================================================
-   LO-FI — Cozy Study Desk & Dusty Cassette
-   Warm desk lamp glow, terracotta & matcha sage notebook vibes.
+   LO-FI — Twilight Study Desk & Study Buddies
+   Cozy purple evening skyline, warm desk surface, peach glow lamp & cat.
    ================================================================= */
 
 [data-genre='lofi'] {
-  --theme-accent: #e09f87;
-  --theme-secondary: #8ab1a4;
-  --theme-glow: rgba(224, 159, 135, 0.22);
-  --theme-room-bg:
-    radial-gradient(circle at 86% 12%, rgba(224, 159, 135, 0.18), transparent 46%),
-    radial-gradient(circle at 14% 84%, rgba(138, 177, 164, 0.14), transparent 48%),
-    linear-gradient(170deg, #211a1e 0%, #151115 100%);
-  --theme-card-bg: linear-gradient(170deg, rgba(35, 27, 32, 0.92), rgba(22, 17, 21, 0.96));
-  --theme-chat-bg:
-    radial-gradient(circle at 80% 10%, rgba(138, 177, 164, 0.14), transparent 55%),
-    linear-gradient(165deg, #231a21 0%, #161116 100%);
-  --theme-header-bg: rgba(224, 159, 135, 0.1);
-  --theme-border: rgba(224, 159, 135, 0.3);
-  --theme-border-strong: rgba(138, 177, 164, 0.48);
-  --theme-bubble-bg: rgba(138, 177, 164, 0.1);
-  --theme-bubble-self: linear-gradient(135deg, rgba(224, 159, 135, 0.3), rgba(186, 128, 108, 0.28));
-  --theme-bubble-border: rgba(224, 159, 135, 0.42);
-  --theme-text: #f9efe8;
-  --theme-muted: #c8b2ab;
-  --theme-heading-font: var(--font-ui);
-  --theme-display-font: var(--font-ui);
-  --theme-input-bg: rgba(22, 16, 20, 0.86);
-  --theme-radius: 16px;
-  --theme-btn-radius: 14px;
-  --theme-track-radius: 14px;
-  --theme-frame-radius: 18px;
-  --theme-frame-border: 1px solid rgba(224, 159, 135, 0.32);
-  --theme-frame-shadow:
-    0 0 0 3px rgba(138, 177, 164, 0.08),
-    0 22px 54px rgba(0, 0, 0, 0.56);
+  --theme-accent: #ffc68a;
+  --theme-secondary: #8a649c;
+  --theme-glow: rgba(255, 198, 138, 0.24);
+  --theme-room-bg: linear-gradient(180deg, #281f38 0%, #4b3962 66%, #6a4c5e 88%, #855a41 100%);
+  --theme-card-bg: rgba(52, 39, 68, 0.94);
+  --theme-card-text: #f9efe7;
+  --theme-card-muted: #cbbad4;
+  --theme-queue-bg: rgba(52, 39, 68, 0.94);
+  --theme-queue-text: #f9efe7;
+  --theme-queue-muted: #cbbad4;
+  --theme-active-row-bg: #ffc68a;
+  --theme-active-row-text: #2a1820;
+  --theme-chat-bg: rgba(52, 39, 68, 0.94);
+  --theme-header-bg: rgba(36, 27, 50, 0.8);
+  --theme-header-text: #fdf1e6;
+  --theme-border: rgba(255, 198, 138, 0.22);
+  --theme-border-strong: rgba(255, 198, 138, 0.5);
+  --theme-bubble-bg: #4b415a;
+  --theme-bubble-text: #f9efe7;
+  --theme-bubble-self: #ffc68a;
+  --theme-bubble-self-text: #2a1820;
+  --theme-bubble-border: rgba(255, 198, 138, 0.5);
+  --theme-text: #f9efe7;
+  --theme-muted: #cbbad4;
+  --theme-btn-text: #2a1820;
+  --theme-heading-font: 'Space Mono', var(--font-mono);
+  --theme-display-font: 'Space Mono', var(--font-mono);
+  --theme-input-bg: rgba(34, 24, 46, 0.72);
+  --theme-input-text: #f9efe7;
+  --theme-radius: 12px;
+  --theme-btn-radius: 12px;
+  --theme-track-radius: 10px;
+  --theme-frame-radius: 16px;
+  --theme-frame-border: 1px solid rgba(255, 198, 138, 0.2);
+  --theme-frame-shadow: 0 20px 48px rgba(18, 11, 28, 0.5);
 }
 
-[data-genre='lofi'] .room-shell::before {
-  background-image: radial-gradient(rgba(249, 239, 232, 0.05) 1px, transparent 1px);
-  background-size: 22px 22px;
-  opacity: 0.7;
+[data-genre='lofi'] .room-title,
+[data-genre='lofi'] .queue-world-label,
+[data-genre='lofi'] .chat-title {
+  font-family: 'Space Mono', var(--font-mono);
+  color: #fdf1e6;
 }
 
 [data-genre='lofi'] .track-row {
-  background: rgba(249, 239, 232, 0.035);
-  border-color: rgba(224, 159, 135, 0.16);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 198, 138, 0.1);
 }
 
 [data-genre='lofi'] .track-row.active {
-  background: linear-gradient(90deg, rgba(224, 159, 135, 0.2), rgba(138, 177, 164, 0.14));
-  border-color: rgba(138, 177, 164, 0.5);
-  box-shadow: inset 3px 0 0 #8ab1a4;
+  background: #ffc68a;
+  color: #2a1820;
+  font-weight: 700;
+  border-radius: 10px;
 }
 
-[data-genre='lofi'] .track-index {
-  font-family: var(--font-mono);
-  color: #8ab1a4;
+[data-genre='lofi'] .track-row.active .track-sub,
+[data-genre='lofi'] .track-row.active .track-index,
+[data-genre='lofi'] .track-row.active .btn-ghost {
+  color: #4a2a24;
+}
+
+/* Cozy skyline, glowing lamp & cat silhouette */
+.lofi-desk {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 46px;
+  background: #83563c;
+}
+
+.lofi-city {
+  position: absolute;
+  inset: auto 0 46px 0;
+  height: 120px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  padding: 0 2%;
+}
+
+.lofi-city span {
+  background: #1f1930;
+  display: block;
+}
+.lofi-city .b1 { width: 58px; height: 92px; }
+.lofi-city .b2 { width: 56px; height: 58px; }
+.lofi-city .b3 { width: 64px; height: 86px; }
+.lofi-city .b4 { width: 54px; height: 104px; }
+.lofi-city .b5 { width: 64px; height: 78px; }
+.lofi-city .b6 { width: 52px; height: 96px; }
+.lofi-city .b7 { width: 60px; height: 74px; }
+.lofi-city .b8 { width: 54px; height: 54px; }
+
+.lofi-lamp-glow {
+  position: absolute;
+  bottom: 24px;
+  left: 65%;
+  transform: translateX(-50%);
+  width: 240px;
+  height: 180px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 198, 138, 0.45), transparent 68%);
+  animation: lofiLampBreathe 9s ease-in-out infinite alternate;
+}
+
+.lofi-lamp {
+  position: absolute;
+  bottom: 46px;
+  left: 65%;
+  transform: translateX(-50%);
+  width: 66px;
+  height: 68px;
+  border-radius: 34px 34px 0 0;
+  background: linear-gradient(180deg, #ffe2bc, #ffc284);
+  box-shadow: 0 0 38px rgba(255, 198, 138, 0.65);
+}
+
+.lofi-cat {
+  position: absolute;
+  bottom: 44px;
+  left: 48%;
+  transform: translateX(-50%);
+  width: 58px;
+  height: 44px;
+  background: #141021;
+  border-radius: 28px 28px 10px 10px;
+}
+.lofi-cat::before,
+.lofi-cat::after {
+  content: '';
+  position: absolute;
+  top: -12px;
+  width: 0;
+  height: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-bottom: 16px solid #141021;
+}
+.lofi-cat::before { left: 8px; transform: rotate(-12deg); }
+.lofi-cat::after { right: 8px; transform: rotate(12deg); }
+
+@keyframes lofiLampBreathe {
+  0% { opacity: 0.72; transform: translateX(-50%) scale(0.95); }
+  100% { opacity: 1; transform: translateX(-50%) scale(1.06); }
 }

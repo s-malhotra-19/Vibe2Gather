@@ -303,7 +303,7 @@ a:focus-visible {
 
 .btn-primary {
   background: linear-gradient(135deg, var(--theme-accent), var(--theme-secondary));
-  color: #07080d;
+  color: var(--theme-btn-text, #07080d);
   box-shadow: 0 8px 24px var(--theme-glow);
 }
 
@@ -744,7 +744,7 @@ a:focus-visible {
   display: grid;
   place-items: center;
   background: linear-gradient(135deg, var(--theme-accent), var(--theme-secondary));
-  color: #07080d;
+  color: var(--theme-btn-text, #07080d);
   box-shadow: 0 8px 20px var(--theme-glow);
   transition: transform 0.14s ease, border-radius 0.35s ease, box-shadow 0.4s ease;
 }
@@ -1199,12 +1199,18 @@ a:focus-visible {
   margin: 0 4px 3px;
 }
 
+.queue-shell {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
 .chat-bubble {
   padding: 9px 13px;
   border-radius: var(--theme-radius);
   background: var(--theme-bubble-bg);
   border: 1px solid rgba(255, 255, 255, 0.07);
-  color: var(--theme-text);
+  color: var(--theme-bubble-text, var(--theme-text));
   font-size: 0.89rem;
   line-height: 1.45;
   word-wrap: break-word;
@@ -1213,6 +1219,7 @@ a:focus-visible {
 
 .chat-bubble-wrap.self .chat-bubble {
   background: var(--theme-bubble-self);
+  color: var(--theme-bubble-self-text, var(--theme-text));
   border-color: var(--theme-bubble-border);
 }
 
@@ -1231,7 +1238,7 @@ a:focus-visible {
   border-radius: 999px;
   border: 1px solid var(--theme-border);
   background: var(--theme-input-bg);
-  color: var(--theme-text);
+  color: var(--theme-input-text, var(--theme-text));
   font-size: 0.89rem;
   outline: none;
   transition: border-color 0.3s ease, background 0.4s ease;
@@ -1249,7 +1256,7 @@ a:focus-visible {
   display: grid;
   place-items: center;
   background: linear-gradient(135deg, var(--theme-accent), var(--theme-secondary));
-  color: #07080d;
+  color: var(--theme-btn-text, #07080d);
   flex-shrink: 0;
   transition: transform 0.14s ease, border-radius 0.35s ease;
 }

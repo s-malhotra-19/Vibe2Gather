@@ -31,7 +31,7 @@ export function ChatPanel({ genre, messages, reactions = [], youId, onSendMessag
         <div>
           <h2 className="chat-title">
             <MessageSquare size={17} style={{ color: 'var(--theme-accent)' }} />
-            Live Chat
+            {genreMeta.chatTitle || 'Live Chat'}
           </h2>
           <div style={{ fontSize: '0.7rem', color: 'var(--theme-muted)', marginTop: 1 }}>
             {genreMeta.setting}
@@ -100,7 +100,7 @@ export function ChatPanel({ genre, messages, reactions = [], youId, onSendMessag
         <input
           type="text"
           className="chat-input"
-          placeholder={`Message the ${genreMeta.label.toLowerCase()} room…`}
+          placeholder={genreMeta.inputPlaceholder || `Message the ${genreMeta.label.toLowerCase()} room…`}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           maxLength={500}

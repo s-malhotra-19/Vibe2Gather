@@ -1,68 +1,181 @@
 /* =================================================================
-   POP — Backstage Greenroom & Glossy Chart Stage
-   Bright spotlights, electric magenta/sky contrast & sticker energy.
+   POP — Candy Pop Stage (LIGHT THEME)
+   Polka-dot pastel pink/sky gradient, crisp white cards,
+   deep plum ink borders & floating pastel bubbles.
    ================================================================= */
 
 [data-genre='pop'] {
-  --theme-accent: #ff6ec7;
+  --theme-accent: #ff4d9e;
   --theme-secondary: #38bdf8;
-  --theme-glow: rgba(255, 110, 199, 0.28);
+  --theme-glow: rgba(255, 77, 158, 0.25);
   --theme-room-bg:
-    radial-gradient(circle at 12% 12%, rgba(56, 189, 248, 0.22), transparent 42%),
-    radial-gradient(circle at 88% 18%, rgba(255, 110, 199, 0.24), transparent 42%),
-    radial-gradient(circle at 50% 95%, rgba(253, 224, 71, 0.12), transparent 48%),
-    linear-gradient(165deg, #1b102f 0%, #100d24 100%);
-  --theme-card-bg: linear-gradient(160deg, rgba(31, 18, 52, 0.88), rgba(18, 14, 38, 0.94));
-  --theme-chat-bg:
-    radial-gradient(circle at 10% 10%, rgba(56, 189, 248, 0.18), transparent 48%),
-    radial-gradient(circle at 90% 85%, rgba(255, 110, 199, 0.2), transparent 48%),
-    linear-gradient(165deg, #1d1233 0%, #121126 100%);
-  --theme-header-bg: rgba(255, 110, 199, 0.12);
-  --theme-border: rgba(255, 110, 199, 0.36);
-  --theme-border-strong: rgba(56, 189, 248, 0.54);
-  --theme-bubble-bg: rgba(255, 255, 255, 0.09);
-  --theme-bubble-self: linear-gradient(135deg, rgba(255, 110, 199, 0.36), rgba(56, 189, 248, 0.34));
-  --theme-bubble-border: rgba(56, 189, 248, 0.45);
-  --theme-text: #fff7ff;
-  --theme-muted: #d4bde8;
+    radial-gradient(rgba(255, 77, 158, 0.22) 2.2px, transparent 2.6px),
+    linear-gradient(125deg, #fde2f0 0%, #f3ecff 50%, #d4eeff 100%);
+  --theme-card-bg: #ffffff;
+  --theme-card-text: #2a0a3d;
+  --theme-card-muted: #654e75;
+  --theme-queue-bg: #ffffff;
+  --theme-queue-text: #2a0a3d;
+  --theme-queue-muted: #654e75;
+  --theme-active-row-bg: #ff4d9e;
+  --theme-active-row-text: #24072c;
+  --theme-chat-bg: #ffffff;
+  --theme-header-bg: rgba(255, 255, 255, 0.82);
+  --theme-header-text: #2a0a3d;
+  --theme-border: #380b4f;
+  --theme-border-strong: #380b4f;
+  --theme-bubble-bg: #e7e5ec;
+  --theme-bubble-text: #2a0a3d;
+  --theme-bubble-self: #ff4d9e;
+  --theme-bubble-self-text: #22051e;
+  --theme-bubble-border: #380b4f;
+  --theme-text: #2a0a3d;
+  --theme-muted: #654e75;
+  --theme-btn-text: #22051e;
   --theme-heading-font: var(--font-pop);
   --theme-display-font: var(--font-pop);
-  --theme-input-bg: rgba(16, 12, 32, 0.88);
+  --theme-input-bg: #fff8fc;
+  --theme-input-text: #2a0a3d;
   --theme-radius: 22px;
   --theme-btn-radius: 999px;
-  --theme-track-radius: 18px;
+  --theme-track-radius: 999px;
   --theme-frame-radius: 22px;
-  --theme-frame-border: 2px solid transparent;
-  --theme-frame-shadow:
-    0 0 0 2px rgba(255, 110, 199, 0.45),
-    0 0 0 5px rgba(56, 189, 248, 0.18),
-    0 22px 54px rgba(0, 0, 0, 0.58);
+  --theme-frame-border: 3px solid #380b4f;
+  --theme-frame-shadow: 0 7px 0 #380b4f, 0 20px 44px rgba(56, 11, 79, 0.16);
 }
 
-[data-genre='pop'] .room-shell::before {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
-  background-size: 26px 26px;
-  opacity: 0.55;
-  animation: popDrift 26s linear infinite;
+[data-genre='pop'] .room-shell {
+  background-size: 28px 28px, 100% 100%;
+  color: #2a0a3d;
 }
 
-[data-genre='pop'] .track-row {
-  background: rgba(255, 255, 255, 0.045);
-  border-color: rgba(255, 110, 199, 0.18);
+[data-genre='pop'] .room-header {
+  background: rgba(255, 255, 255, 0.84);
+  border-bottom: 2px solid #380b4f;
+  color: #2a0a3d;
 }
 
-[data-genre='pop'] .track-row.active {
-  background: linear-gradient(110deg, rgba(255, 110, 199, 0.24), rgba(56, 189, 248, 0.2));
-  border-color: rgba(56, 189, 248, 0.55);
-}
-
-[data-genre='pop'] .track-index {
+[data-genre='pop'] .room-title {
+  color: #2a0a3d;
   font-family: var(--font-pop);
-  color: #fde047;
   font-weight: 700;
 }
 
-@keyframes popDrift {
-  0% { background-position: 0 0; }
-  100% { background-position: 52px 52px; }
+[data-genre='pop'] .room-meta-row,
+[data-genre='pop'] .btn-ghost,
+[data-genre='pop'] .panel-heading {
+  color: #553b66;
+}
+
+[data-genre='pop'] .code-chip,
+[data-genre='pop'] .btn-secondary {
+  background: #ffffff;
+  color: #2a0a3d;
+  border: 2px solid #380b4f;
+}
+
+[data-genre='pop'] .card,
+[data-genre='pop'] .chat-panel {
+  border: 3px solid #380b4f;
+  box-shadow: 0 6px 0 #380b4f;
+  color: #2a0a3d;
+}
+
+[data-genre='pop'] .controls-bar {
+  background: #ffffff;
+  color: #2a0a3d;
+  border-top: 2px solid rgba(56, 11, 79, 0.16);
+}
+
+[data-genre='pop'] .now-playing-sub,
+[data-genre='pop'] .time-mono,
+[data-genre='pop'] .tab-btn,
+[data-genre='pop'] .track-sub,
+[data-genre='pop'] .empty-state,
+[data-genre='pop'] .participant-status {
+  color: #654e75;
+}
+
+[data-genre='pop'] .tab-btn.active {
+  background: rgba(255, 77, 158, 0.18);
+  color: #b5135e;
+  border-color: #ff4d9e;
+}
+
+[data-genre='pop'] .track-row {
+  background: transparent;
+  border: none;
+  color: #2a0a3d;
+}
+
+[data-genre='pop'] .track-row.active {
+  background: #ff4d9e;
+  color: #22051e;
+  font-weight: 700;
+}
+
+[data-genre='pop'] .track-row.active .track-sub,
+[data-genre='pop'] .track-row.active .track-index,
+[data-genre='pop'] .track-row.active .btn-ghost {
+  color: #3d082f;
+}
+
+[data-genre='pop'] .chat-header {
+  background: #ffffff;
+  border-bottom: 1px solid rgba(56, 11, 79, 0.14);
+}
+
+[data-genre='pop'] .chat-title,
+[data-genre='pop'] .queue-world-label {
+  color: #2a0a3d;
+}
+
+[data-genre='pop'] .chat-sender-row {
+  color: #6a4c7a;
+}
+
+[data-genre='pop'] .chat-system {
+  background: rgba(56, 11, 79, 0.08);
+  color: #4f3161;
+  border-color: rgba(56, 11, 79, 0.12);
+}
+
+[data-genre='pop'] .chat-form {
+  background: #fff8fc;
+  border-top-color: rgba(56, 11, 79, 0.14);
+}
+
+[data-genre='pop'] .participant-row {
+  background: rgba(56, 11, 79, 0.05);
+}
+
+[data-genre='pop'] .input {
+  background: #ffffff;
+  color: #2a0a3d;
+  border: 2px solid rgba(56, 11, 79, 0.3);
+}
+
+[data-genre='pop'] .range-slider {
+  background: rgba(56, 11, 79, 0.16);
+}
+
+/* Slowly drifting pastel circles at the bottom */
+.scene-pop .pop-orb {
+  position: absolute;
+  border-radius: 50%;
+  animation: popFloat 16s ease-in-out infinite alternate;
+}
+.pop-orb.o1 { width: 58px; height: 58px; left: 20%; bottom: 26px; background: #ff4d9e; }
+.pop-orb.o2 { width: 42px; height: 42px; left: 25%; bottom: 68px; background: #ffd43b; animation-delay: -4s; }
+.pop-orb.o3 { width: 22px; height: 22px; left: 31%; bottom: 52px; background: #ff4d9e; animation-delay: -8s; }
+.pop-orb.o4 { width: 32px; height: 32px; left: 48%; bottom: 58px; background: #ffd43b; animation-delay: -2s; }
+.pop-orb.o5 { width: 56px; height: 56px; left: 51%; bottom: 64px; background: #ffd43b; animation-delay: -6s; }
+.pop-orb.o6 { width: 46px; height: 46px; left: 61%; bottom: 32px; background: #ff4d9e; animation-delay: -10s; }
+.pop-orb.o7 { width: 58px; height: 58px; left: 71%; bottom: 44px; background: #38bdf8; animation-delay: -3s; }
+.pop-orb.o8 { width: 36px; height: 36px; left: 75%; bottom: 18px; background: #ffd43b; animation-delay: -7s; }
+.pop-orb.o9 { width: 54px; height: 54px; left: 82%; bottom: 28px; background: #38bdf8; animation-delay: -12s; }
+
+@keyframes popFloat {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-14px); }
 }

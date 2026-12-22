@@ -1,65 +1,111 @@
 /* =================================================================
-   SAD — Rainy Apartment Window at 2 AM
-   Muted storm slate, gentle falling rain streaks & cool streetlight bokeh.
+   SAD — Rainy Night & Quiet Corner
+   Cool slate dusk, slow vertical raindrops & blue umbrella horizon.
    ================================================================= */
 
 [data-genre='sad'] {
-  --theme-accent: #60a5fa;
-  --theme-secondary: #94a3b8;
-  --theme-glow: rgba(96, 165, 250, 0.18);
-  --theme-room-bg:
-    radial-gradient(circle at 22% 16%, rgba(96, 165, 250, 0.14), transparent 44%),
-    radial-gradient(circle at 78% 72%, rgba(148, 163, 184, 0.12), transparent 52%),
-    linear-gradient(180deg, #0e1420 0%, #090d16 100%);
-  --theme-card-bg: linear-gradient(180deg, rgba(16, 23, 36, 0.88), rgba(11, 16, 26, 0.94));
-  --theme-chat-bg: linear-gradient(180deg, #121928 0%, #0c101a 100%);
-  --theme-header-bg: rgba(96, 165, 250, 0.08);
-  --theme-border: rgba(100, 126, 158, 0.34);
-  --theme-border-strong: rgba(96, 165, 250, 0.45);
-  --theme-bubble-bg: rgba(148, 163, 184, 0.08);
-  --theme-bubble-self: linear-gradient(135deg, rgba(59, 130, 246, 0.24), rgba(71, 85, 105, 0.32));
-  --theme-bubble-border: rgba(96, 165, 250, 0.3);
-  --theme-text: #e4ecf5;
-  --theme-muted: #93a4bd;
+  --theme-accent: #8ab8f0;
+  --theme-secondary: #5e89bd;
+  --theme-glow: rgba(138, 184, 240, 0.2);
+  --theme-room-bg: linear-gradient(180deg, #1b2838 0%, #2a3b4f 62%, #3a4f67 100%);
+  --theme-card-bg: rgba(22, 30, 42, 0.94);
+  --theme-card-text: #e6eef8;
+  --theme-card-muted: #9eb0c6;
+  --theme-queue-bg: rgba(22, 30, 42, 0.94);
+  --theme-queue-text: #e6eef8;
+  --theme-queue-muted: #9eb0c6;
+  --theme-active-row-bg: #8ab8f0;
+  --theme-active-row-text: #111d2c;
+  --theme-chat-bg: rgba(22, 30, 42, 0.94);
+  --theme-header-bg: rgba(18, 25, 36, 0.78);
+  --theme-header-text: #f0f5fc;
+  --theme-border: rgba(138, 184, 240, 0.22);
+  --theme-border-strong: rgba(138, 184, 240, 0.45);
+  --theme-bubble-bg: #323c4a;
+  --theme-bubble-text: #e6eef8;
+  --theme-bubble-self: #8ab8f0;
+  --theme-bubble-self-text: #111d2c;
+  --theme-bubble-border: rgba(138, 184, 240, 0.5);
+  --theme-text: #e6eef8;
+  --theme-muted: #9eb0c6;
+  --theme-btn-text: #111d2c;
   --theme-heading-font: var(--font-serif);
   --theme-display-font: var(--font-serif);
-  --theme-input-bg: rgba(10, 14, 23, 0.86);
-  --theme-radius: 14px;
-  --theme-btn-radius: 12px;
+  --theme-input-bg: rgba(15, 22, 31, 0.72);
+  --theme-input-text: #e6eef8;
+  --theme-radius: 16px;
+  --theme-btn-radius: 999px;
   --theme-track-radius: 10px;
   --theme-frame-radius: 16px;
-  --theme-frame-border: 1px solid rgba(148, 163, 184, 0.26);
-  --theme-frame-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
-    0 22px 54px rgba(0, 0, 0, 0.62);
+  --theme-frame-border: 1px solid rgba(138, 184, 240, 0.2);
+  --theme-frame-shadow: 0 20px 50px rgba(8, 13, 22, 0.5);
 }
 
-[data-genre='sad'] .room-shell::before {
-  background-image: repeating-linear-gradient(
-    102deg,
-    transparent 0px,
-    transparent 46px,
-    rgba(147, 197, 253, 0.045) 47px,
-    transparent 48px
-  );
-  animation: sadRain 8s linear infinite;
-  opacity: 0.65;
+[data-genre='sad'] .room-title,
+[data-genre='sad'] .queue-world-label,
+[data-genre='sad'] .chat-title {
+  font-family: var(--font-serif);
+  color: #f0f5fc;
 }
 
 [data-genre='sad'] .track-row {
   background: transparent;
   border: none;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-  border-radius: 0;
+  border-bottom: 1px solid rgba(138, 184, 240, 0.12);
 }
 
 [data-genre='sad'] .track-row.active {
-  background: rgba(96, 165, 250, 0.12);
-  border-bottom-color: rgba(96, 165, 250, 0.42);
-  box-shadow: inset 2px 0 0 #60a5fa;
+  background: #8ab8f0;
+  color: #111d2c;
+  font-weight: 700;
+  border-radius: 10px;
 }
 
-@keyframes sadRain {
+[data-genre='sad'] .track-row.active .track-sub,
+[data-genre='sad'] .track-row.active .track-index,
+[data-genre='sad'] .track-row.active .btn-ghost {
+  color: #1a2d45;
+}
+
+/* Slow raindrop streaks & blue umbrella */
+.sad-rain {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(ellipse 1px 16px at 14% 22%, rgba(220, 236, 255, 0.36), transparent 90%),
+    radial-gradient(ellipse 1px 14px at 36% 62%, rgba(220, 236, 255, 0.3), transparent 90%),
+    radial-gradient(ellipse 1px 18px at 62% 14%, rgba(220, 236, 255, 0.34), transparent 90%),
+    radial-gradient(ellipse 1px 15px at 82% 48%, rgba(220, 236, 255, 0.3), transparent 90%),
+    radial-gradient(ellipse 1px 12px at 48% 82%, rgba(220, 236, 255, 0.25), transparent 90%);
+  background-size: 280px 260px;
+  animation: sadFall 12s linear infinite;
+}
+
+.sad-rain.r2 {
+  background-size: 380px 320px;
+  opacity: 0.6;
+  animation-duration: 18s;
+  animation-delay: -6s;
+}
+
+.sad-horizon {
+  position: absolute;
+  inset: auto 0 0 0;
+  width: 100%;
+  height: 158px;
+}
+
+.sad-umbrella {
+  transform-origin: 720px 164px;
+  animation: umbrellaSway 10s ease-in-out infinite alternate;
+}
+
+@keyframes sadFall {
   0% { background-position: 0 0; }
-  100% { background-position: -32px 180px; }
+  100% { background-position: 0 260px; }
+}
+
+@keyframes umbrellaSway {
+  0% { transform: rotate(-1.5deg); }
+  100% { transform: rotate(1.5deg); }
 }

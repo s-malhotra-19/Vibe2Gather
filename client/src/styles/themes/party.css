@@ -1,65 +1,150 @@
 /* =================================================================
-   PARTY — Rooftop Mirrorball & Midnight Confetti
-   Electric fuchsia, champagne gold & warm rooftop club glow.
+   PARTY — Disco Rooftop & Hype Chat
+   Vibrant royal violet gradient, mirrorball, slow confetti & gold pills.
    ================================================================= */
 
 [data-genre='party'] {
-  --theme-accent: #e879f9;
-  --theme-secondary: #facc15;
-  --theme-glow: rgba(232, 121, 249, 0.3);
+  --theme-accent: #ffd633;
+  --theme-secondary: #ff4d9e;
+  --theme-glow: rgba(255, 214, 51, 0.28);
   --theme-room-bg:
-    radial-gradient(ellipse at 14% 12%, rgba(250, 204, 21, 0.18), transparent 42%),
-    radial-gradient(ellipse at 86% 14%, rgba(232, 121, 249, 0.24), transparent 46%),
-    radial-gradient(ellipse at 50% 94%, rgba(45, 212, 191, 0.14), transparent 50%),
-    linear-gradient(165deg, #160c2b 0%, #0b0719 100%);
-  --theme-card-bg: linear-gradient(165deg, rgba(27, 14, 48, 0.9), rgba(14, 9, 30, 0.95));
-  --theme-chat-bg:
-    radial-gradient(circle at 12% 10%, rgba(250, 204, 21, 0.16), transparent 45%),
-    radial-gradient(circle at 88% 82%, rgba(232, 121, 249, 0.22), transparent 50%),
-    linear-gradient(165deg, #1c1032 0%, #0d0820 100%);
-  --theme-header-bg: rgba(232, 121, 249, 0.13);
-  --theme-border: rgba(232, 121, 249, 0.42);
-  --theme-border-strong: rgba(250, 204, 21, 0.56);
-  --theme-bubble-bg: rgba(255, 255, 255, 0.085);
-  --theme-bubble-self: linear-gradient(135deg, rgba(232, 121, 249, 0.38), rgba(250, 204, 21, 0.26));
-  --theme-bubble-border: rgba(250, 204, 21, 0.42);
-  --theme-text: #fdf4ff;
-  --theme-muted: #d8b4fe;
-  --theme-heading-font: var(--font-display);
-  --theme-display-font: var(--font-display);
-  --theme-input-bg: rgba(16, 10, 30, 0.88);
-  --theme-radius: 18px;
+    radial-gradient(ellipse at 50% 4%, rgba(168, 85, 247, 0.34), transparent 52%),
+    linear-gradient(180deg, #521ca4 0%, #3a127d 56%, #290c5f 100%);
+  --theme-card-bg: rgba(34, 15, 72, 0.92);
+  --theme-card-text: #fdf7ff;
+  --theme-card-muted: #d2bff0;
+  --theme-queue-bg: rgba(34, 15, 72, 0.92);
+  --theme-queue-text: #fdf7ff;
+  --theme-queue-muted: #d2bff0;
+  --theme-active-row-bg: #ffd633;
+  --theme-active-row-text: #210e42;
+  --theme-chat-bg: rgba(34, 15, 72, 0.92);
+  --theme-header-bg: rgba(34, 15, 72, 0.76);
+  --theme-header-text: #ffffff;
+  --theme-border: rgba(255, 214, 51, 0.24);
+  --theme-border-strong: rgba(255, 214, 51, 0.56);
+  --theme-bubble-bg: #402963;
+  --theme-bubble-text: #fdf7ff;
+  --theme-bubble-self: #ffd633;
+  --theme-bubble-self-text: #210e42;
+  --theme-bubble-border: #ffd633;
+  --theme-text: #fdf7ff;
+  --theme-muted: #d2bff0;
+  --theme-btn-text: #210e42;
+  --theme-heading-font: var(--font-pop);
+  --theme-display-font: var(--font-pop);
+  --theme-input-bg: rgba(25, 11, 56, 0.72);
+  --theme-input-text: #ffffff;
+  --theme-radius: 20px;
   --theme-btn-radius: 999px;
-  --theme-track-radius: 14px;
-  --theme-frame-radius: 20px;
-  --theme-frame-border: 1px solid rgba(250, 204, 21, 0.45);
-  --theme-frame-shadow:
-    0 0 0 3px rgba(232, 121, 249, 0.14),
-    0 24px 58px rgba(0, 0, 0, 0.62),
-    0 0 50px -16px rgba(232, 121, 249, 0.46);
+  --theme-track-radius: 999px;
+  --theme-frame-radius: 18px;
+  --theme-frame-border: 1px solid rgba(255, 214, 51, 0.22);
+  --theme-frame-shadow: 0 20px 50px rgba(13, 4, 34, 0.52);
 }
 
-[data-genre='party'] .room-shell::before {
-  background:
-    radial-gradient(circle at 20% 25%, rgba(250, 204, 21, 0.18) 0 2px, transparent 3px),
-    radial-gradient(circle at 75% 18%, rgba(232, 121, 249, 0.22) 0 2px, transparent 3px),
-    radial-gradient(circle at 48% 68%, rgba(45, 212, 191, 0.16) 0 2px, transparent 3px),
-    radial-gradient(circle at 86% 62%, rgba(250, 204, 21, 0.16) 0 1.8px, transparent 2.8px);
-  animation: partySparkle 10s ease-in-out infinite alternate;
+[data-genre='party'] .room-title,
+[data-genre='party'] .queue-world-label,
+[data-genre='party'] .chat-title {
+  font-family: var(--font-pop);
+  color: #ffffff;
+}
+
+[data-genre='party'] .track-row {
+  background: transparent;
+  border: none;
 }
 
 [data-genre='party'] .track-row.active {
-  background: linear-gradient(100deg, rgba(232, 121, 249, 0.24), rgba(250, 204, 21, 0.16));
-  border-color: rgba(250, 204, 21, 0.54);
-}
-
-[data-genre='party'] .track-index {
-  font-family: var(--font-display);
-  color: #facc15;
+  background: #ffd633;
+  color: #210e42;
   font-weight: 700;
 }
 
-@keyframes partySparkle {
-  0% { transform: scale(1); opacity: 0.5; }
-  100% { transform: scale(1.03); opacity: 0.9; }
+[data-genre='party'] .track-row.active .track-sub,
+[data-genre='party'] .track-row.active .track-index,
+[data-genre='party'] .track-row.active .btn-ghost {
+  color: #3a1969;
+}
+
+/* Hanging mirrorball, slow confetti & colorful balloons */
+.party-ball-wrap {
+  position: absolute;
+  top: 0;
+  left: 47%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: top center;
+  animation: ballSway 10s ease-in-out infinite alternate;
+}
+.party-wire {
+  width: 2px;
+  height: 22px;
+  background: rgba(255, 255, 255, 0.75);
+}
+.party-ball {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background:
+    repeating-conic-gradient(#d7f2eb 0deg 12deg, #4f6b70 12deg 24deg);
+  box-shadow: 0 0 32px rgba(255, 255, 255, 0.35);
+}
+
+.party-confetti {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle 4px at 12% 28%, #ff4d9e 90%, transparent),
+    radial-gradient(circle 3.5px at 26% 74%, #22d3ee 90%, transparent),
+    radial-gradient(circle 4px at 42% 16%, #ffd633 90%, transparent),
+    radial-gradient(circle 3.5px at 66% 82%, #ff7a3d 90%, transparent),
+    radial-gradient(circle 4px at 84% 24%, #22d3ee 90%, transparent),
+    radial-gradient(circle 3.5px at 92% 66%, #ff4d9e 90%, transparent);
+  background-size: 320px 300px;
+  animation: confettiDrift 28s linear infinite;
+  opacity: 0.72;
+}
+.party-confetti.c2 {
+  background-size: 420px 360px;
+  animation-duration: 38s;
+  animation-delay: -14s;
+  opacity: 0.5;
+}
+
+.party-balloons {
+  position: absolute;
+  bottom: 24px;
+  display: flex;
+  gap: 8px;
+}
+.party-balloons.left { left: 7%; }
+.party-balloons.right { right: 7%; }
+
+.party-balloons span {
+  width: 48px;
+  height: 62px;
+  border-radius: 50%;
+  display: block;
+  animation: balloonBob 9s ease-in-out infinite alternate;
+}
+.p-b1 { background: #ff4d9e; }
+.p-b2 { background: #ffd633; animation-delay: -3s; }
+.p-b3 { background: #22e0ff; animation-delay: -2s; }
+.p-b4 { background: #ff7a3d; animation-delay: -5s; }
+
+@keyframes ballSway {
+  0% { transform: rotate(-3deg); }
+  100% { transform: rotate(3deg); }
+}
+
+@keyframes confettiDrift {
+  0% { background-position: 0 0; }
+  100% { background-position: 80px 300px; }
+}
+
+@keyframes balloonBob {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-12px); }
 }

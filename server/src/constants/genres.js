@@ -70,18 +70,18 @@ export const GENRES = [
     moodKeywords: ['rock', 'band', 'guitar', 'live', 'anthem', 'alt', 'punk', 'metal']
   },
   {
-    id: 'edm',
-    label: 'EDM',
-    tagline: 'Neon drops & festival pulse',
-    accent: '#22d3ee',
-    secondary: '#a855f7',
+    id: 'phonk',
+    label: 'Phonk',
+    tagline: 'Cowbell bounce, drift smoke & midnight red',
+    accent: '#e10600',
+    secondary: '#7a0000',
     searchQueries: [
-      'EDM festival bangers official audio',
-      'electronic dance music progressive house',
-      'melodic dubstep future bass official',
-      'house trance dance hits'
+      'drift phonk aggressive cowbell official audio',
+      'memphis phonk mixtape track',
+      'brazilian phonk gym edit official audio',
+      'dark night drive phonk track'
     ],
-    moodKeywords: ['edm', 'remix', 'mix', 'house', 'dubstep', 'bass', 'electro', 'trance', 'drop']
+    moodKeywords: ['phonk', 'drift', 'cowbell', 'memphis', 'brazilian', 'bass', 'boosted', 'edit', 'slowed']
   },
   {
     id: 'classical',

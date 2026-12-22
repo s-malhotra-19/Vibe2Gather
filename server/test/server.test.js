@@ -284,7 +284,7 @@ describe('SyncSound API, Shared Controls, Concurrency & Member Lifecycle', () =>
     });
 
     // Host-only endpoints remain protected (genre-changed, queue-clear, recommendations)
-    const deniedGenre = await emitAck(riyaSocket, 'genre-changed', { genre: 'edm' });
+    const deniedGenre = await emitAck(riyaSocket, 'genre-changed', { genre: 'phonk' });
     assert.equal(deniedGenre.ok, false);
     assert.equal(deniedGenre.error.code, 'HOST_ONLY');
 

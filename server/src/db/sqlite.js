@@ -181,6 +181,9 @@ export async function createSqliteDb(sqlitePath) {
   ensureColumn(db, 'participants', 'client_id', 'TEXT');
   ensureColumn(db, 'participants', 'disconnected_at_ms', 'INTEGER');
   db.exec('CREATE INDEX IF NOT EXISTS idx_participants_room_client ON participants(room_id, client_id);');
+  // Migrate removed 'edm' genre to 'phonk'
+  db.exec("UPDATE rooms SET genre = 'phonk' WHERE genre = 'edm';");
+  db.exec("UPDATE chat_messages SET genre_at_send = 'phonk' WHERE genre_at_send = 'edm';");
 
   return {
     dialect: 'sqlite',

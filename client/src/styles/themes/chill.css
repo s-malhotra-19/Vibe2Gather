@@ -1,60 +1,101 @@
 /* =================================================================
-   CHILL — Late-Night Coastal Lounge
-   Frosted sea-glass, misty horizon & calm lavender tides.
+   CHILL — Sunset Beach & Surfboards
+   Ocean slate dusk fading to warm sand, mint seafoam pills & low sun.
    ================================================================= */
 
 [data-genre='chill'] {
-  --theme-accent: #7dd3fc;
-  --theme-secondary: #b8a4ff;
-  --theme-glow: rgba(125, 211, 252, 0.22);
-  --theme-room-bg:
-    radial-gradient(ellipse at 12% 10%, rgba(125, 211, 252, 0.16), transparent 48%),
-    radial-gradient(ellipse at 85% 18%, rgba(184, 164, 255, 0.16), transparent 46%),
-    linear-gradient(180deg, #0b1424 0%, #09111d 60%, #0f1b2d 100%);
-  --theme-card-bg: linear-gradient(165deg, rgba(16, 28, 46, 0.84), rgba(11, 18, 32, 0.92));
-  --theme-chat-bg:
-    radial-gradient(circle at 20% 0%, rgba(184, 164, 255, 0.15), transparent 55%),
-    linear-gradient(175deg, rgba(15, 25, 44, 0.96) 0%, rgba(10, 16, 29, 0.98) 100%);
-  --theme-header-bg: rgba(125, 211, 252, 0.08);
-  --theme-border: rgba(125, 211, 252, 0.24);
-  --theme-border-strong: rgba(125, 211, 252, 0.42);
-  --theme-bubble-bg: rgba(148, 197, 232, 0.09);
-  --theme-bubble-self: linear-gradient(135deg, rgba(125, 211, 252, 0.26), rgba(184, 164, 255, 0.26));
-  --theme-bubble-border: rgba(184, 164, 255, 0.36);
-  --theme-text: #eef7ff;
-  --theme-muted: #9eb7d2;
-  --theme-heading-font: var(--font-ui);
-  --theme-display-font: var(--font-ui);
-  --theme-input-bg: rgba(9, 15, 28, 0.78);
-  --theme-radius: 18px;
+  --theme-accent: #b4f0e0;
+  --theme-secondary: #5fa4b0;
+  --theme-glow: rgba(180, 240, 224, 0.24);
+  --theme-room-bg: linear-gradient(180deg, #103247 0%, #285668 42%, #677d7f 76%, #d9ba8e 100%);
+  --theme-card-bg: rgba(18, 43, 58, 0.94);
+  --theme-card-text: #f0f9f7;
+  --theme-card-muted: #a6c4cc;
+  --theme-queue-bg: rgba(18, 43, 58, 0.94);
+  --theme-queue-text: #f0f9f7;
+  --theme-queue-muted: #a6c4cc;
+  --theme-active-row-bg: #b4f0e0;
+  --theme-active-row-text: #0c2633;
+  --theme-chat-bg: rgba(18, 43, 58, 0.94);
+  --theme-header-bg: rgba(14, 36, 49, 0.8);
+  --theme-header-text: #f2fbf9;
+  --theme-border: rgba(180, 240, 224, 0.18);
+  --theme-border-strong: rgba(180, 240, 224, 0.44);
+  --theme-bubble-bg: #354955;
+  --theme-bubble-text: #eef6f7;
+  --theme-bubble-self: #b4f0e0;
+  --theme-bubble-self-text: #0c2633;
+  --theme-bubble-border: rgba(180, 240, 224, 0.45);
+  --theme-text: #f2fbf9;
+  --theme-muted: #a6c4cc;
+  --theme-btn-text: #0c2633;
+  --theme-heading-font: var(--font-pop);
+  --theme-display-font: var(--font-pop);
+  --theme-input-bg: rgba(12, 30, 41, 0.65);
+  --theme-input-text: #f2fbf9;
+  --theme-radius: 20px;
   --theme-btn-radius: 999px;
-  --theme-track-radius: 14px;
-  --theme-frame-radius: 20px;
-  --theme-frame-border: 1px solid rgba(125, 211, 252, 0.28);
-  --theme-frame-shadow:
-    0 20px 52px rgba(0, 0, 0, 0.55),
-    0 0 42px -18px rgba(125, 211, 252, 0.36);
-}
-
-[data-genre='chill'] .room-shell::before {
-  background:
-    radial-gradient(ellipse at 50% 100%, rgba(125, 211, 252, 0.12), transparent 55%),
-    linear-gradient(180deg, transparent 62%, rgba(184, 164, 255, 0.06) 100%);
-  animation: chillMist 14s ease-in-out infinite alternate;
+  --theme-track-radius: 999px;
+  --theme-frame-radius: 18px;
+  --theme-frame-border: 1px solid rgba(180, 240, 224, 0.22);
+  --theme-frame-shadow: 0 18px 46px rgba(9, 24, 34, 0.45);
 }
 
 [data-genre='chill'] .track-row {
-  background: rgba(125, 211, 252, 0.035);
-  backdrop-filter: blur(8px);
+  background: transparent;
+  border: none;
 }
 
 [data-genre='chill'] .track-row.active {
-  background: linear-gradient(90deg, rgba(125, 211, 252, 0.18), rgba(184, 164, 255, 0.12));
-  border-color: rgba(125, 211, 252, 0.44);
-  box-shadow: inset 3px 0 0 #7dd3fc;
+  background: #b4f0e0;
+  color: #0c2633;
+  font-weight: 700;
 }
 
-@keyframes chillMist {
-  0% { transform: translateY(0); opacity: 0.65; }
-  100% { transform: translateY(-14px); opacity: 1; }
+[data-genre='chill'] .track-row.active .track-sub,
+[data-genre='chill'] .track-row.active .track-index,
+[data-genre='chill'] .track-row.active .btn-ghost {
+  color: #164054;
+}
+
+[data-genre='chill'] .queue-world-label {
+  color: #f2fbf9;
+  font-size: 1.08rem;
+  font-weight: 600;
+}
+
+/* Sunset Beach scene */
+.scene-chill .chill-sun {
+  position: absolute;
+  right: 11%;
+  bottom: 92px;
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffe4b3 0%, #f4cfa0 68%, rgba(244, 207, 160, 0) 100%);
+  animation: chillSunGlow 12s ease-in-out infinite alternate;
+}
+
+.scene-chill .chill-beach {
+  position: absolute;
+  inset: auto 0 0 0;
+  width: 100%;
+  height: 165px;
+}
+
+.chill-board {
+  transform-origin: bottom center;
+  animation: boardSway 11s ease-in-out infinite alternate;
+}
+.chill-board.b2 { animation-delay: -3s; }
+.chill-board.b3 { animation-delay: -6s; }
+
+@keyframes chillSunGlow {
+  0% { transform: translateY(0) scale(1); opacity: 0.85; }
+  100% { transform: translateY(-10px) scale(1.06); opacity: 1; }
+}
+
+@keyframes boardSway {
+  0% { transform: rotate(-1.4deg); }
+  100% { transform: rotate(1.4deg); }
 }

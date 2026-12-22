@@ -98,6 +98,9 @@ export async function createPostgresDb(connectionString) {
   await pool.query(
     'CREATE INDEX IF NOT EXISTS idx_participants_room_client ON participants(room_id, client_id);'
   );
+  // Migrate removed 'edm' genre to 'phonk'
+  await pool.query("UPDATE rooms SET genre = 'phonk' WHERE genre = 'edm';");
+  await pool.query("UPDATE chat_messages SET genre_at_send = 'phonk' WHERE genre_at_send = 'edm';");
 
   return {
     dialect: 'postgres',

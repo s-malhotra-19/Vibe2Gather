@@ -1,76 +1,127 @@
 /* =================================================================
-   ROCK — Garage Amp & Stage Setlist
-   Tolex cabinet dark, brushed steel, tube crimson & masking-tape accents.
+   ROCK — Live Stage & Mosh Pit
+   Crimson spotlights, charcoal amp stacks, dashed red setlist & crowd.
    ================================================================= */
 
 [data-genre='rock'] {
-  --theme-accent: #ef4444;
-  --theme-secondary: #cbd5e1;
-  --theme-glow: rgba(239, 68, 68, 0.26);
+  --theme-accent: #ff3b30;
+  --theme-secondary: #ff6b61;
+  --theme-glow: rgba(255, 59, 48, 0.3);
   --theme-room-bg:
-    radial-gradient(ellipse at 50% -6%, rgba(239, 68, 68, 0.22), transparent 50%),
-    repeating-linear-gradient(
-      0deg,
-      rgba(255, 255, 255, 0.012) 0px,
-      rgba(255, 255, 255, 0.012) 1px,
-      transparent 1px,
-      transparent 4px
-    ),
-    linear-gradient(180deg, #161113 0%, #0b090a 100%);
-  --theme-card-bg: linear-gradient(180deg, rgba(24, 19, 21, 0.96), rgba(13, 10, 11, 0.98));
-  --theme-chat-bg:
-    radial-gradient(circle at 50% 0%, rgba(239, 68, 68, 0.16), transparent 54%),
-    linear-gradient(180deg, #181214 0%, #0b090a 100%);
-  --theme-header-bg: rgba(239, 68, 68, 0.12);
-  --theme-border: rgba(239, 68, 68, 0.38);
-  --theme-border-strong: rgba(239, 68, 68, 0.65);
-  --theme-bubble-bg: rgba(203, 213, 225, 0.08);
-  --theme-bubble-self: linear-gradient(135deg, rgba(239, 68, 68, 0.34), rgba(127, 29, 29, 0.45));
-  --theme-bubble-border: rgba(239, 68, 68, 0.5);
+    radial-gradient(ellipse at 50% 0%, rgba(155, 16, 16, 0.5), transparent 55%),
+    linear-gradient(180deg, #16090a 0%, #0b0a0c 100%);
+  --theme-card-bg: #161518;
+  --theme-card-text: #f7f7f9;
+  --theme-card-muted: #b0abb4;
+  --theme-queue-bg: #161518;
+  --theme-queue-text: #f7f7f9;
+  --theme-queue-muted: #b0abb4;
+  --theme-active-row-bg: #ff3b30;
+  --theme-active-row-text: #0e0a0a;
+  --theme-chat-bg: #161518;
+  --theme-header-bg: rgba(14, 10, 12, 0.85);
+  --theme-header-text: #ffffff;
+  --theme-border: rgba(255, 59, 48, 0.35);
+  --theme-border-strong: #ff3b30;
+  --theme-bubble-bg: #2c2b30;
+  --theme-bubble-text: #f8fafc;
+  --theme-bubble-self: #ff3b30;
+  --theme-bubble-self-text: #140808;
+  --theme-bubble-border: #ff3b30;
   --theme-text: #f8fafc;
-  --theme-muted: #b3b3bf;
-  --theme-heading-font: var(--font-rock);
-  --theme-display-font: var(--font-rock);
-  --theme-letter-spacing: 0.05em;
-  --theme-input-bg: rgba(10, 8, 9, 0.94);
-  --theme-radius: 6px;
-  --theme-btn-radius: 6px;
-  --theme-track-radius: 4px;
-  --theme-frame-radius: 10px;
-  --theme-frame-border: 2px solid rgba(203, 213, 225, 0.3);
-  --theme-frame-shadow:
-    inset 0 0 0 1px rgba(239, 68, 68, 0.3),
-    0 24px 60px rgba(0, 0, 0, 0.72),
-    0 0 42px -16px rgba(239, 68, 68, 0.4);
+  --theme-muted: #b0abb4;
+  --theme-btn-text: #140808;
+  --theme-heading-font: 'Permanent Marker', var(--font-display);
+  --theme-display-font: 'Permanent Marker', var(--font-display);
+  --theme-input-bg: #100f12;
+  --theme-input-text: #ffffff;
+  --theme-radius: 0px;
+  --theme-btn-radius: 2px;
+  --theme-track-radius: 0px;
+  --theme-frame-radius: 2px;
+  --theme-frame-border: 1px solid rgba(255, 255, 255, 0.08);
+  --theme-frame-shadow: 0 22px 54px rgba(0, 0, 0, 0.72);
 }
 
-[data-genre='rock'] .room-title {
-  font-family: var(--font-rock);
-  font-size: 1.32rem;
-  letter-spacing: 0.06em;
-  font-weight: 400;
-}
-
+[data-genre='rock'] .room-title,
+[data-genre='rock'] .queue-world-label,
 [data-genre='rock'] .chat-title {
-  font-size: 1.25rem;
+  font-family: 'Permanent Marker', var(--font-display);
   font-weight: 400;
-  letter-spacing: 0.06em;
+  color: #ffffff;
 }
 
 [data-genre='rock'] .track-row {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px dashed rgba(203, 213, 225, 0.22);
+  background: transparent;
+  border: 1px dashed rgba(255, 59, 48, 0.72);
 }
 
 [data-genre='rock'] .track-row.active {
-  background: linear-gradient(90deg, rgba(239, 68, 68, 0.22), rgba(20, 14, 16, 0.92));
+  background: #ff3b30;
   border-style: solid;
-  border-color: rgba(239, 68, 68, 0.62);
-  box-shadow: inset 4px 0 0 #ef4444;
+  color: #140808;
+  font-weight: 700;
 }
 
-[data-genre='rock'] .track-index {
-  font-family: var(--font-rock);
-  font-size: 1.15rem;
-  color: #ef4444;
+[data-genre='rock'] .track-row.active .track-sub,
+[data-genre='rock'] .track-row.active .track-index,
+[data-genre='rock'] .track-row.active .btn-ghost {
+  color: #2b0a08;
+}
+
+/* Stage spotlights, amps & crowd silhouette */
+.scene-rock .rock-beam {
+  position: absolute;
+  top: -10%;
+  height: 120%;
+  width: 72px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 59, 48, 0.02));
+  transform-origin: top center;
+  animation: rockBeamSway 14s ease-in-out infinite alternate;
+}
+.rock-beam.b1 { left: 10%; width: 32px; animation-duration: 16s; }
+.rock-beam.b2 { left: 48%; width: 42px; animation-duration: 13s; animation-delay: -5s; }
+.rock-beam.b3 { right: 12%; width: 36px; animation-duration: 18s; animation-delay: -2s; }
+.rock-beam.b4 { right: 32%; width: 22px; animation-duration: 15s; animation-delay: -7s; opacity: 0.5; }
+
+.rock-amps {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+}
+.rock-amps.left { left: 28px; }
+.rock-amps.right { right: 28px; }
+
+.rock-cab {
+  width: 92px;
+  height: 112px;
+  border: 3px solid #3f3d42;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      #1a191d 0px,
+      #1a191d 4px,
+      #252328 4px,
+      #252328 8px
+    );
+}
+
+.rock-crowd {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 44px;
+  background:
+    radial-gradient(circle at 26% 100%, #050406 0 28px, transparent 29px),
+    radial-gradient(circle at 31% 100%, #050406 0 24px, transparent 25px),
+    radial-gradient(circle at 46% 100%, #050406 0 30px, transparent 31px),
+    radial-gradient(circle at 51% 100%, #050406 0 26px, transparent 27px),
+    radial-gradient(circle at 56% 100%, #050406 0 22px, transparent 23px),
+    radial-gradient(circle at 69% 100%, #050406 0 28px, transparent 29px),
+    radial-gradient(circle at 74% 100%, #050406 0 24px, transparent 25px);
+}
+
+@keyframes rockBeamSway {
+  0% { transform: rotate(-4deg); opacity: 0.5; }
+  100% { transform: rotate(4deg); opacity: 0.85; }
 }

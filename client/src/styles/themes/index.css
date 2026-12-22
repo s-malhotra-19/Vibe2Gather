@@ -3,44 +3,58 @@
 @import './hip-hop.css';
 @import './pop.css';
 @import './rock.css';
-@import './edm.css';
+@import './phonk.css';
 @import './classical.css';
 @import './sad.css';
 @import './lofi.css';
 @import './party.css';
 
-/* Shared ambient backdrop layer used by theme CSS files */
+/* Shared ambient backdrop shell & scene container */
 .room-shell {
   position: relative;
+  min-height: 100vh;
   background: var(--theme-room-bg, var(--bg-base));
   isolation: isolate;
+  transition: background 0.65s ease;
 }
 
-.room-shell::before {
-  content: '';
+.theme-scene {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  opacity: 0.8;
-  transition: opacity 0.6s ease;
+  overflow: hidden;
+  transition: opacity 0.55s ease;
 }
 
 .room-header,
 .room-main,
 .mobile-pane-switcher {
   position: relative;
-  z-index: 1;
+  z-index: 2;
+}
+
+/* Ensure bottom scenes have gentle breathing room on desktop */
+.room-main {
+  padding-bottom: 132px;
+}
+
+@media (max-width: 1080px) {
+  .room-main {
+    padding-bottom: 92px;
+  }
 }
 
 /* Reduced motion accessibility: disable all ambient & transition animations */
 @media (prefers-reduced-motion: reduce) {
-  .room-shell::before,
+  .theme-scene *,
   .romantic-cloud,
+  .romantic-vinyl,
   .reaction-float,
   .spin,
   .status-dot.reconnecting,
-  .toast {
+  .toast,
+  .player-card::before {
     animation: none !important;
   }
   *,

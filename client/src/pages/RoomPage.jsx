@@ -20,6 +20,7 @@ import { PlaybackControls } from '../components/PlaybackControls.jsx';
 import { PlaylistImportPanel } from '../components/PlaylistImportPanel.jsx';
 import { QueuePanel } from '../components/QueuePanel.jsx';
 import { SearchPanel } from '../components/SearchPanel.jsx';
+import { ThemeScene } from '../components/ThemeScene.jsx';
 import { ToastStack } from '../components/Toast.jsx';
 import { YouTubePlayerStage } from '../components/YouTubePlayerStage.jsx';
 import { getGenreMeta } from '../constants/genres.js';
@@ -383,14 +384,8 @@ function ActiveRoomView({
 
   return (
     <div className="room-shell" data-genre={activeGenre}>
-      {/* Exclusive slowly drifting clouds at the bottom for the romantic theme only */}
-      {activeGenre === 'romantic' && (
-        <div className="romantic-clouds" aria-hidden="true">
-          <div className="romantic-cloud c1" />
-          <div className="romantic-cloud c2" />
-          <div className="romantic-cloud c3" />
-        </div>
-      )}
+      {/* Alive, slow theme background scene (includes exclusive bottom clouds for Romantic) */}
+      <ThemeScene genre={activeGenre} />
 
       <Header
         room={room}
@@ -451,7 +446,14 @@ function ActiveRoomView({
             />
           </section>
 
-          <section className="card">
+          <div className="queue-shell">
+            {activeGenre === 'romantic' && (
+              <div
+                className={`romantic-vinyl hide-sm ${playback?.status === 'playing' ? '' : 'paused'}`}
+                aria-hidden="true"
+              />
+            )}
+            <section className="card queue-card" style={{ flex: 1, minWidth: 0 }}>
             <div className="tabs-bar" role="tablist">
               <button
                 type="button"
@@ -544,6 +546,7 @@ function ActiveRoomView({
               )}
             </div>
           </section>
+          </div>
         </div>
 
         <aside className={`sidebar-col ${mobilePane === 'player' ? 'mobile-hidden' : ''}`}>

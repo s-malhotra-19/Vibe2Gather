@@ -1,68 +1,219 @@
 /* =================================================================
-   CLASSICAL — Grand Concert Hall & Velvet Balcony
-   Warm mahogany, antique gold filigree & printed symphony programmes.
+   CLASSICAL — Grand Concert Hall & Velvet Curtains (CREAM SALON)
+   Burgundy curtains, warm walnut hall, cream parchment cards,
+   double gold borders & golden organ pipes.
    ================================================================= */
 
 [data-genre='classical'] {
-  --theme-accent: #d4af37;
-  --theme-secondary: #a8874a;
-  --theme-glow: rgba(212, 175, 55, 0.22);
+  --theme-accent: #d4a644;
+  --theme-secondary: #8c6622;
+  --theme-glow: rgba(212, 166, 68, 0.24);
   --theme-room-bg:
-    radial-gradient(ellipse at 50% 0%, rgba(212, 175, 55, 0.14), transparent 52%),
-    radial-gradient(ellipse at 12% 88%, rgba(111, 34, 50, 0.22), transparent 50%),
-    linear-gradient(180deg, #16120d 0%, #0d0b08 100%);
-  --theme-card-bg: linear-gradient(175deg, rgba(28, 22, 16, 0.94), rgba(15, 12, 9, 0.97));
-  --theme-chat-bg:
-    radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.1), transparent 58%),
-    linear-gradient(175deg, #191510 0%, #0f0c09 100%);
-  --theme-header-bg: rgba(212, 175, 55, 0.08);
-  --theme-border: rgba(212, 175, 55, 0.34);
-  --theme-border-strong: rgba(212, 175, 55, 0.56);
-  --theme-bubble-bg: rgba(212, 175, 55, 0.065);
-  --theme-bubble-self: linear-gradient(135deg, rgba(212, 175, 55, 0.25), rgba(120, 90, 40, 0.34));
-  --theme-bubble-border: rgba(212, 175, 55, 0.42);
-  --theme-text: #faf5e8;
-  --theme-muted: #c2b391;
+    radial-gradient(ellipse at 50% 6%, rgba(212, 166, 68, 0.2), transparent 55%),
+    linear-gradient(180deg, #4b341d 0%, #5c3f22 100%);
+  --theme-card-bg: #fcf6e5;
+  --theme-card-text: #2a1c0d;
+  --theme-card-muted: #6e583b;
+  --theme-queue-bg: #fcf6e5;
+  --theme-queue-text: #2a1c0d;
+  --theme-queue-muted: #6e583b;
+  --theme-active-row-bg: #d4a644;
+  --theme-active-row-text: #231709;
+  --theme-chat-bg: #fcf6e5;
+  --theme-header-bg: rgba(63, 42, 22, 0.88);
+  --theme-header-text: #fcf6e5;
+  --theme-border: #d4a644;
+  --theme-border-strong: #c89834;
+  --theme-bubble-bg: #e6dfd2;
+  --theme-bubble-text: #2a1c0d;
+  --theme-bubble-self: #d4a644;
+  --theme-bubble-self-text: #231709;
+  --theme-bubble-border: #b88b2e;
+  --theme-text: #2a1c0d;
+  --theme-muted: #6e583b;
+  --theme-btn-text: #231709;
   --theme-heading-font: var(--font-classical);
   --theme-display-font: var(--font-classical);
-  --theme-letter-spacing: 0.02em;
-  --theme-input-bg: rgba(14, 11, 8, 0.92);
-  --theme-radius: 6px;
-  --theme-btn-radius: 4px;
-  --theme-track-radius: 4px;
-  --theme-frame-radius: 8px;
-  --theme-frame-border: 1px solid rgba(212, 175, 55, 0.48);
+  --theme-input-bg: #fcf6e5;
+  --theme-input-text: #2a1c0d;
+  --theme-radius: 3px;
+  --theme-btn-radius: 3px;
+  --theme-track-radius: 2px;
+  --theme-frame-radius: 3px;
+  --theme-frame-border: 2px solid #d4a644;
   --theme-frame-shadow:
-    0 0 0 4px rgba(18, 14, 10, 0.92),
-    0 0 0 5px rgba(212, 175, 55, 0.24),
-    0 24px 62px rgba(0, 0, 0, 0.7);
+    inset 0 0 0 3px #fcf6e5,
+    inset 0 0 0 4px #d4a644,
+    0 20px 46px rgba(24, 14, 6, 0.55);
 }
 
 [data-genre='classical'] .room-title {
   font-family: var(--font-classical);
-  font-size: 1.24rem;
-  letter-spacing: 0.02em;
+  font-size: 1.4rem;
+  color: #fcf6e5;
 }
 
-[data-genre='classical'] .chat-title {
-  font-size: 1.22rem;
+[data-genre='classical'] .card,
+[data-genre='classical'] .chat-panel {
+  border: 2px solid #d4a644;
+  box-shadow:
+    inset 0 0 0 3px #fcf6e5,
+    inset 0 0 0 4px #d4a644,
+    0 16px 38px rgba(24, 14, 6, 0.45);
+  color: #2a1c0d;
+}
+
+[data-genre='classical'] .controls-bar {
+  background: #fcf6e5;
+  color: #2a1c0d;
+  border-top: 1px solid rgba(180, 140, 60, 0.35);
+}
+
+[data-genre='classical'] .now-playing-sub,
+[data-genre='classical'] .time-mono,
+[data-genre='classical'] .tab-btn,
+[data-genre='classical'] .track-sub,
+[data-genre='classical'] .empty-state,
+[data-genre='classical'] .participant-status,
+[data-genre='classical'] .panel-heading {
+  color: #6e583b;
+}
+
+[data-genre='classical'] .btn-ghost {
+  color: #6e583b;
+}
+
+[data-genre='classical'] .room-header .btn-ghost,
+[data-genre='classical'] .room-header .room-meta-row {
+  color: #e8dac0;
+}
+
+[data-genre='classical'] .tab-btn.active {
+  background: rgba(212, 166, 68, 0.22);
+  color: #61440d;
+  border-color: #d4a644;
 }
 
 [data-genre='classical'] .track-row {
   background: transparent;
   border: none;
-  border-bottom: 1px solid rgba(212, 175, 55, 0.16);
-  border-radius: 0;
+  border-bottom: 1px solid rgba(180, 140, 60, 0.22);
+  color: #2a1c0d;
 }
 
 [data-genre='classical'] .track-row.active {
-  background: linear-gradient(90deg, rgba(212, 175, 55, 0.16), transparent);
-  border-bottom-color: rgba(212, 175, 55, 0.56);
-  font-style: italic;
+  background: #d4a644;
+  color: #231709;
+  font-weight: 700;
 }
 
-[data-genre='classical'] .track-index {
+[data-genre='classical'] .track-row.active .track-sub,
+[data-genre='classical'] .track-row.active .track-index,
+[data-genre='classical'] .track-row.active .btn-ghost {
+  color: #362208;
+}
+
+[data-genre='classical'] .chat-header {
+  background: transparent;
+  border-bottom: 1px solid rgba(180, 140, 60, 0.28);
+}
+
+[data-genre='classical'] .chat-title,
+[data-genre='classical'] .queue-world-label {
   font-family: var(--font-classical);
-  color: #d4af37;
-  font-size: 0.96rem;
+  font-size: 1.28rem;
+  color: #2a1c0d;
+}
+
+[data-genre='classical'] .chat-sender-row {
+  color: #6e583b;
+}
+
+[data-genre='classical'] .chat-system {
+  background: rgba(212, 166, 68, 0.16);
+  color: #4f3a15;
+  border-color: rgba(180, 140, 60, 0.25);
+}
+
+[data-genre='classical'] .chat-form {
+  background: #f5eedb;
+  border-top-color: rgba(180, 140, 60, 0.35);
+}
+
+[data-genre='classical'] .participant-row {
+  background: rgba(180, 140, 60, 0.1);
+}
+
+[data-genre='classical'] .input {
+  background: #fffdf7;
+  color: #2a1c0d;
+  border-color: rgba(180, 140, 60, 0.45);
+}
+
+[data-genre='classical'] .range-slider {
+  background: rgba(120, 90, 40, 0.24);
+}
+
+/* Crimson velvet side curtains & golden organ pipes */
+.cls-curtain {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 58px;
+  background: repeating-linear-gradient(
+    90deg,
+    #4c0b13 0px,
+    #6b111c 10px,
+    #440910 20px
+  );
+  box-shadow: 0 0 28px rgba(0, 0, 0, 0.55);
+}
+.cls-curtain.left { left: 0; }
+.cls-curtain.right { right: 0; }
+
+.cls-stage-glow {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 220px;
+  background: radial-gradient(ellipse at 50% 100%, rgba(212, 166, 68, 0.16), transparent 65%);
+  animation: clsGlow 10s ease-in-out infinite alternate;
+}
+
+.cls-arch {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-end;
+  gap: 54px;
+  height: 140px;
+}
+
+.cls-col {
+  width: 26px;
+  height: 120px;
+  background: repeating-linear-gradient(90deg, #ede4cb 0 4px, #c4b594 4px 7px);
+}
+
+.cls-pipes {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 112px;
+}
+.cls-pipes span {
+  width: 12px;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, #e0b956, #9c7426);
+}
+
+@keyframes clsGlow {
+  0% { opacity: 0.65; }
+  100% { opacity: 1; }
+}
+
+@media (max-width: 720px) {
+  .cls-curtain { width: 16px; }
+  .cls-arch { gap: 20px; }
 }

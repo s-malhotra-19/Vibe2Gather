@@ -1,0 +1,202 @@
+/* =================================================================
+   PHONK — Midnight Touge & The Drift Cult
+   Pitch black, razor crimson borders, blackletter typography,
+   waveform scrubber, drift car & twin subwoofer speakers.
+   ================================================================= */
+
+[data-genre='phonk'] {
+  --theme-accent: #e10600;
+  --theme-secondary: #ff261f;
+  --theme-glow: rgba(225, 6, 0, 0.34);
+  --theme-room-bg:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    radial-gradient(ellipse at 50% 96%, rgba(190, 8, 0, 0.42), transparent 52%),
+    linear-gradient(180deg, #060606 0%, #090303 65%, #160202 100%);
+  --theme-card-bg: #050505;
+  --theme-card-text: #f7f7f7;
+  --theme-card-muted: #b0a4a4;
+  --theme-queue-bg: #050505;
+  --theme-queue-text: #ffffff;
+  --theme-queue-muted: #b3a7a7;
+  --theme-active-row-bg: #d90000;
+  --theme-active-row-text: #ffffff;
+  --theme-chat-bg: #050505;
+  --theme-header-bg: rgba(5, 5, 5, 0.9);
+  --theme-header-text: #ffffff;
+  --theme-border: rgba(225, 6, 0, 0.78);
+  --theme-border-strong: #ff1a1a;
+  --theme-bubble-bg: #222226;
+  --theme-bubble-text: #f4f4f6;
+  --theme-bubble-self: #d90000;
+  --theme-bubble-self-text: #ffffff;
+  --theme-bubble-border: #ff1a1a;
+  --theme-text: #ffffff;
+  --theme-muted: #b0a4a4;
+  --theme-btn-text: #ffffff;
+  --theme-heading-font: 'UnifrakturMaguntia', var(--font-display);
+  --theme-display-font: var(--font-display);
+  --theme-input-bg: #09090b;
+  --theme-input-text: #ffffff;
+  --theme-radius: 0px;
+  --theme-btn-radius: 0px;
+  --theme-track-radius: 0px;
+  --theme-frame-radius: 0px;
+  --theme-frame-border: 2px solid #e10600;
+  --theme-frame-shadow:
+    0 0 28px -8px rgba(225, 6, 0, 0.55),
+    0 22px 54px rgba(0, 0, 0, 0.85);
+}
+
+[data-genre='phonk'] .room-title {
+  font-family: 'UnifrakturMaguntia', var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  text-shadow: 0 0 14px rgba(225, 6, 0, 0.65);
+}
+
+[data-genre='phonk'] .chat-title,
+[data-genre='phonk'] .queue-world-label {
+  font-family: 'UnifrakturMaguntia', var(--font-display);
+  font-size: 1.38rem;
+  font-weight: 400;
+  color: #ffffff;
+}
+
+[data-genre='phonk'] .track-row {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0;
+}
+
+[data-genre='phonk'] .track-row.active {
+  background: #d90000;
+  color: #ffffff;
+  border-bottom-color: #d90000;
+}
+
+[data-genre='phonk'] .track-row.active .track-sub,
+[data-genre='phonk'] .track-row.active .track-index {
+  color: #ffe5e5;
+}
+
+[data-genre='phonk'] .chat-bubble {
+  border: none;
+}
+
+/* Segmented waveform progress track in Phonk */
+[data-genre='phonk'] .range-slider {
+  height: 10px;
+  border-radius: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.25) 0px,
+    rgba(255, 255, 255, 0.25) 3px,
+    transparent 3px,
+    transparent 7px
+  );
+}
+
+/* Alive Phonk drift-car & subwoofer scene */
+.scene-phonk .phonk-underglow {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 200px;
+  background: radial-gradient(ellipse at 50% 100%, rgba(225, 6, 0, 0.45), transparent 65%);
+  animation: phonkBreathe 5.5s ease-in-out infinite alternate;
+}
+
+.scene-phonk .phonk-floor-bar {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 148px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 28px;
+  padding: 0 24px 0;
+  opacity: 0.9;
+}
+
+.phonk-car {
+  width: 290px;
+  max-width: 48vw;
+  height: 126px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 -6px 26px rgba(225, 6, 0, 0.45));
+}
+
+.phonk-headlight {
+  animation: phonkBeam 6.5s ease-in-out infinite alternate;
+}
+
+.phonk-speaker {
+  border: 2px solid #b50800;
+  background: #060606;
+  display: grid;
+  place-items: center;
+  position: relative;
+  flex-shrink: 0;
+}
+.phonk-speaker.left-lg,
+.phonk-speaker.right-lg {
+  width: 112px;
+  height: 122px;
+}
+.phonk-speaker.left-sm,
+.phonk-speaker.right-sm {
+  width: 82px;
+  height: 82px;
+}
+
+.phonk-ring {
+  position: absolute;
+  top: 8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #e10600;
+}
+
+.phonk-cone {
+  width: 72px;
+  height: 72px;
+  margin-top: 26px;
+  border-radius: 50%;
+  border: 3px solid #e10600;
+  box-shadow: inset 0 0 0 12px #050505, inset 0 0 0 16px #59595c;
+  animation: subPulse 3.6s ease-in-out infinite;
+}
+
+.phonk-cone.sm {
+  width: 52px;
+  height: 52px;
+  margin-top: 0;
+  box-shadow: inset 0 0 0 8px #050505, inset 0 0 0 11px #59595c;
+}
+
+@keyframes phonkBreathe {
+  0% { opacity: 0.65; }
+  100% { opacity: 1; }
+}
+
+@keyframes phonkBeam {
+  0% { opacity: 0.72; }
+  100% { opacity: 1; }
+}
+
+@keyframes subPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+@media (max-width: 720px) {
+  .phonk-speaker { display: none; }
+}

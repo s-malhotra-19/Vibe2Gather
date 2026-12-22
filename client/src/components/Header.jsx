@@ -46,9 +46,10 @@ export function Header({
         </div>
 
         <div className="room-title-group">
-          <h1 className="room-title">{room?.name || 'Listening Party'}</h1>
+          <h1 className="room-title">{genreMeta.headerTitle || room?.name || 'Listening Party'}</h1>
           <div className="room-meta-row">
             <span className="genre-pill">{genreMeta.label}</span>
+            {room?.name && <span className="hide-sm" style={{ opacity: 0.8 }}>{room.name}</span>}
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
               <span
                 className={`status-dot ${
