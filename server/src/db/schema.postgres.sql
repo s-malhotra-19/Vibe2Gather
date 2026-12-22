@@ -44,7 +44,6 @@ CREATE TABLE IF NOT EXISTS participants (
 
 CREATE INDEX IF NOT EXISTS idx_participants_room ON participants(room_id);
 CREATE INDEX IF NOT EXISTS idx_participants_token_hash ON participants(token_hash);
-CREATE INDEX IF NOT EXISTS idx_participants_room_client ON participants(room_id, client_id);
 
 CREATE TABLE IF NOT EXISTS queue_items (
   id TEXT PRIMARY KEY,

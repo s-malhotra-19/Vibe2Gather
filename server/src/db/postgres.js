@@ -91,6 +91,13 @@ export async function createPostgresDb(connectionString) {
 
   const schemaSql = fs.readFileSync(path.join(__dirname, 'schema.postgres.sql'), 'utf8');
   await pool.query(schemaSql);
+  // Safe idempotent migrations for existing PostgreSQL / Supabase databases
+  // (must run BEFORE creating the index on client_id)
+  await pool.query('ALTER TABLE participants ADD COLUMN IF NOT EXISTS client_id TEXT;');
+  await pool.query('ALTER TABLE participants ADD COLUMN IF NOT EXISTS disconnected_at_ms BIGINT;');
+  await pool.query(
+    'CREATE INDEX IF NOT EXISTS idx_participants_room_client ON participants(room_id, client_id);'
+  );
 
   return {
     dialect: 'postgres',

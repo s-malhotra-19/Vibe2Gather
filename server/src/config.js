@@ -32,7 +32,9 @@ export const config = {
   databaseUrl: (process.env.DATABASE_URL || '').trim(),
   sqlitePath: process.env.SQLITE_PATH
     ? path.resolve(rootDir, process.env.SQLITE_PATH)
-    : path.join(__dirname, '../data/syncsound.sqlite'),
+    : process.env.VERCEL
+      ? '/tmp/syncsound.sqlite'
+      : path.join(__dirname, '../data/syncsound.sqlite'),
   maxRoomParticipants: Math.max(2, Number(process.env.MAX_ROOM_PARTICIPANTS || 5)),
   reconnectGraceMs: Math.max(1000, Number(process.env.RECONNECT_GRACE_MS || 2 * 60 * 1000)),
   roomEmptyTtlMs: Number(process.env.ROOM_EMPTY_TTL_MS || 2 * 60 * 60 * 1000),
