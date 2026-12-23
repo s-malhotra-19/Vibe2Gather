@@ -363,7 +363,7 @@ export function createRoomService({ db, config }) {
     throw new AppError(500, 'ROOM_CODE_GENERATION_FAILED', 'Unable to allocate unique room code.');
   }
 
-  async function createRoom({ hostName, roomName, genre, clientId: rawClientId }) {
+  async function createRoom({ hostName, roomName, genre, clientId: rawClientId, origin }) {
     const displayName = sanitizeDisplayName(hostName);
     if (displayName.length < 1) {
       throw new AppError(400, 'INVALID_DISPLAY_NAME', 'Please enter your display name.');
@@ -421,7 +421,10 @@ export function createRoomService({ db, config }) {
       `${displayName} created the room with ${getGenre(genreId).label} vibes.`
     );
 
-    const inviteUrl = `${config.clientOrigin}/room/${inviteToken}`;
+    const baseOrigin = config.hasExplicitClientOrigin
+      ? config.clientOrigin
+      : (origin || config.clientOrigin).replace(/\/$/, '');
+    const inviteUrl = `${baseOrigin}/room/${inviteToken}`;
 
     return {
       room: {

@@ -1,6 +1,13 @@
 import express from 'express';
 import { createRateLimiter } from '../middleware/rateLimit.js';
 
+function getRequestOrigin(req) {
+  const host = (req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+  if (!host) return '';
+  const proto = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+  return `${proto}://${host}`;
+}
+
 export function createRoomsRouter({ roomService, auth, io }) {
   const router = express.Router();
 
@@ -29,7 +36,8 @@ export function createRoomsRouter({ roomService, auth, io }) {
         hostName: req.body?.displayName,
         roomName: req.body?.roomName,
         genre: req.body?.genre,
-        clientId: req.body?.clientId
+        clientId: req.body?.clientId,
+        origin: getRequestOrigin(req)
       });
       res.status(201).json(result);
     } catch (err) {

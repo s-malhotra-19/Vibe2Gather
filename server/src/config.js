@@ -27,6 +27,7 @@ export const config = {
     process.env.CORS_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173'
   ),
   clientOrigin: (process.env.CLIENT_ORIGIN || 'http://localhost:5173').replace(/\/$/, ''),
+  hasExplicitClientOrigin: Boolean((process.env.CLIENT_ORIGIN || '').trim()),
   youtubeApiKey: isPlaceholderKey ? '' : rawYouTubeKey,
   youtubeConfigured: !isPlaceholderKey,
   databaseUrl: (process.env.DATABASE_URL || '').trim(),

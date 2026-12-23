@@ -14,16 +14,20 @@ export function Header({
   const [copiedLink, setCopiedLink] = useState(false);
   const genreMeta = getGenreMeta(room?.genre);
 
-  const handleCopyCode = () => {
-    onCopyCode();
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 1800);
+  const handleCopyCode = async () => {
+    const ok = await onCopyCode();
+    if (ok !== false) {
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 1800);
+    }
   };
 
-  const handleCopyLink = () => {
-    onCopyLink();
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 1800);
+  const handleCopyLink = async () => {
+    const ok = await onCopyLink();
+    if (ok !== false) {
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 1800);
+    }
   };
 
   const statusLabel =

@@ -45,21 +45,40 @@ const ROMANTIC_SCENES = [
   { id: 'beach-bonfire', label: 'Beach Bonfire' }
 ];
 
-function copyText(text) {
+async function copyText(text) {
   if (navigator.clipboard?.writeText) {
-    return navigator.clipboard.writeText(text);
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to legacy textarea copy (mobile / HTTP / in-app webviews)
+    }
   }
-  const el = document.createElement('textarea');
-  el.value = text;
-  document.body.appendChild(el);
-  el.select();
-  document.execCommand('copy');
-  el.remove();
-  return Promise.resolve();
+  try {
+    const el = document.createElement('textarea');
+    el.value = text;
+    el.setAttribute('readonly', '');
+    el.style.position = 'fixed';
+    el.style.top = '-9999px';
+    el.style.opacity = '0';
+    document.body.appendChild(el);
+    el.focus();
+    el.select();
+    el.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    el.remove();
+    return Boolean(ok);
+  } catch {
+    return false;
+  }
 }
 
 export function RoomPage() {
   const { inviteToken } = useParams();
+  return <RoomPageInner key={inviteToken} inviteToken={inviteToken} />;
+}
+
+function RoomPageInner({ inviteToken }) {
   const navigate = useNavigate();
 
   const [session, setSession] = useState(() => loadRoomSession(inviteToken));
@@ -214,9 +233,22 @@ export function RoomPage() {
                 <AlertTriangle size={18} style={{ flexShrink: 0 }} />
                 <span>{lookupError}</span>
               </div>
-              <Link to="/" className="btn btn-secondary btn-full">
-                <ArrowLeft size={16} /> Back to Home
-              </Link>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    setLookupError('');
+                    setLookupLoading(true);
+                  }}
+                >
+                  Try Again
+                </button>
+                <Link to="/" className="btn btn-secondary" style={{ flex: 1 }}>
+                  <ArrowLeft size={16} /> Back to Home
+                </Link>
+              </div>
             </div>
           ) : (
             <div>
@@ -437,16 +469,29 @@ function ActiveRoomView({
     fetchRecommendations
   ]);
 
-  const handleCopyCode = () => {
-    if (!room?.roomCode) return;
-    copyText(room.roomCode);
-    addToast(`Copied room code ${room.roomCode}`, 'success');
+  const handleCopyCode = async () => {
+    if (!room?.roomCode) return false;
+    const ok = await copyText(room.roomCode);
+    if (ok) {
+      addToast(`Copied room code ${room.roomCode}`, 'success');
+    } else {
+      addToast(`Could not copy automatically. Room code: ${room.roomCode}`, 'error', {
+        durationMs: 6000
+      });
+    }
+    return ok;
   };
 
-  const handleCopyLink = () => {
-    const url = `${window.location.origin}/room/${inviteToken}`;
-    copyText(url);
-    addToast('Invitation link copied to clipboard', 'success');
+  const handleCopyLink = async () => {
+    const token = room?.inviteToken || inviteToken;
+    const url = `${window.location.origin}/room/${token}`;
+    const ok = await copyText(url);
+    if (ok) {
+      addToast('Invitation link copied to clipboard', 'success');
+    } else {
+      addToast(`Could not copy automatically. Share: ${url}`, 'error', { durationMs: 7000 });
+    }
+    return ok;
   };
 
   const handleLeave = async () => {
