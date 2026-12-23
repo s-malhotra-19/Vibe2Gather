@@ -1070,11 +1070,14 @@ export function createRoomService({ db, config }) {
 
     let queue = await db.listQueue(roomId);
     let history = null;
+    const currentIdx = room.currentQueueItemId
+      ? queue.findIndex((item) => item.id === room.currentQueueItemId)
+      : -1;
 
     // Requirement 4 & 5: remove the finished or skipped song from the queue
     // and add it to the room's 10 most recent Last Played entries.
     if (room.currentVideoId) {
-      const finishedItem = queue.find((item) => item.id === room.currentQueueItemId);
+      const finishedItem = currentIdx >= 0 ? queue[currentIdx] : null;
       const historyRows = await db.addPlayedHistory({
         id: generateId(),
         roomId: room.id,
@@ -1116,8 +1119,12 @@ export function createRoomService({ db, config }) {
       };
     }
 
+    // Play the next song immediately after the current position in the main queue
+    // (after removing the finished item, the next song slides into currentIdx; wrap to 0 if at end)
+    const nextIdx =
+      currentIdx >= 0 && currentIdx < queue.length ? currentIdx : 0;
     const playback = await playTrackOrResumeUnlocked(room, {
-      queueItemId: queue[0].id,
+      queueItemId: queue[nextIdx].id,
       startAtSec: 0
     });
     return {
@@ -1139,18 +1146,26 @@ export function createRoomService({ db, config }) {
         throw new AppError(400, 'QUEUE_EMPTY', 'The queue is empty.');
       }
 
-      const now = Date.now();
-      const livePos =
-        latestRoom.playbackStatus === 'playing'
-          ? latestRoom.playbackPositionSec + Math.max(0, (now - latestRoom.playbackUpdatedAtMs) / 1000)
-          : latestRoom.playbackPositionSec;
-
-      if (latestRoom.currentQueueItemId && livePos > 4) {
-        return seekPlaybackUnlocked(latestRoom, 0);
+      // Always pick strictly from the main queue:
+      // - If multiple songs exist in queue, jump to the previous song (wrapping to the last song from index 0).
+      // - If only 1 song is in the queue, restart it from 0:00.
+      if (queue.length === 1) {
+        if (latestRoom.currentQueueItemId === queue[0].id) {
+          return seekPlaybackUnlocked(latestRoom, 0);
+        }
+        return playTrackOrResumeUnlocked(latestRoom, {
+          queueItemId: queue[0].id,
+          startAtSec: 0
+        });
       }
 
-      const currentIdx = queue.findIndex((item) => item.id === latestRoom.currentQueueItemId);
-      const prevIdx = currentIdx > 0 ? currentIdx - 1 : 0;
+      const currentIdx = latestRoom.currentQueueItemId
+        ? queue.findIndex((item) => item.id === latestRoom.currentQueueItemId)
+        : -1;
+      const prevIdx =
+        currentIdx > 0
+          ? currentIdx - 1
+          : queue.length - 1;
       return playTrackOrResumeUnlocked(latestRoom, {
         queueItemId: queue[prevIdx].id,
         startAtSec: 0

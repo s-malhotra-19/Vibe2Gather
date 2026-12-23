@@ -130,9 +130,9 @@ export function PlaybackControls({
             type="button"
             className="btn btn-secondary btn-icon"
             onClick={onPrev}
-            disabled={!canSkip || (!hasVideo && queueCount === 0)}
-            title={canSkip ? 'Restart / previous song' : 'Need Skip permission'}
-            aria-label="Restart song"
+            disabled={!canSkip || queueCount === 0}
+            title={canSkip ? 'Previous song in queue' : 'Need Skip permission'}
+            aria-label="Previous song"
           >
             <SkipBack size={17} />
           </button>
@@ -159,8 +159,8 @@ export function PlaybackControls({
             className="btn btn-secondary btn-icon"
             onClick={onNext}
             disabled={!canSkip || (!hasVideo && queueCount === 0)}
-            title={canSkip ? 'Skip to next song' : 'Need Skip permission'}
-            aria-label="Skip to next song"
+            title={canSkip ? 'Next song in queue' : 'Need Skip permission'}
+            aria-label="Next song"
           >
             <SkipForward size={17} />
           </button>

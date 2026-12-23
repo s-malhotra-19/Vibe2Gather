@@ -279,12 +279,16 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
     socket.on('prev-song', async (_payload = {}, ack) => {
       try {
         const { room, participant } = await ensurePerm('skip');
+        const prevItemId = room.currentQueueItemId;
         const playback = await roomService.playPreviousSong(room);
         io.to(room.inviteToken).emit('playback-update', { playback });
+        const changedTrack = playback.currentQueueItemId !== prevItemId;
         emitNotice(io, room.inviteToken, {
           kind: 'skip',
           actorName: participant.displayName,
-          text: `${participant.displayName} restarted track`
+          text: changedTrack
+            ? `${participant.displayName} went to previous track`
+            : `${participant.displayName} restarted track`
         });
         replyAck(ack, { ok: true, playback });
       } catch (err) {

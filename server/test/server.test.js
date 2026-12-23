@@ -415,6 +415,64 @@ describe('SyncSound Host + 2 Guests: Permissions, Kick, Queue Pop, History, Temp
     assert.equal(undoAck.ok, true);
   });
 
+  it('navigates forward and backward strictly within the main queue', async () => {
+    const host = await fetch(`${baseUrl}/api/rooms`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'NavHost', genre: 'chill', clientId: 'br_nav_host' })
+    }).then((r) => r.json());
+    const { inviteToken } = host.room;
+
+    const hostSock = connectSocket();
+    await waitForEvent(hostSock, 'connect');
+    await emitAck(hostSock, 'join-room', { inviteToken, participantToken: host.participantToken });
+
+    const vids = ['dQw4w9WgXcQ', 'fJ9rUzIMcZQ', '9bZkp7q19f0']; // A, B, C
+    const added = await emitAck(hostSock, 'queue-add-batch', {
+      tracks: vids.map((videoId, i) => ({
+        videoId,
+        title: `Song ${i + 1}`,
+        channelTitle: 'Ch',
+        durationSec: 180
+      })),
+      playNow: false
+    });
+    assert.equal(added.ok, true);
+    const [itemA, itemB, itemC] = added.queue;
+
+    // Play B (middle song) and seek past 4s
+    await emitAck(hostSock, 'play-song', { queueItemId: itemB.id });
+    await emitAck(hostSock, 'seek-song', { positionSec: 30 });
+
+    // Backward from B (> 4s) must go to A, NOT restart B
+    const backToA = await emitAck(hostSock, 'prev-song');
+    assert.equal(backToA.ok, true);
+    assert.equal(backToA.playback.currentQueueItemId, itemA.id);
+
+    // Backward from A (index 0) wraps to C (last song in main queue)
+    const wrapToC = await emitAck(hostSock, 'prev-song');
+    assert.equal(wrapToC.ok, true);
+    assert.equal(wrapToC.playback.currentQueueItemId, itemC.id);
+
+    // Play B (index 1) -> Forward must remove B and play C (NOT jump backwards to A!)
+    await emitAck(hostSock, 'play-song', { queueItemId: itemB.id });
+    const nextFromB = await emitAck(hostSock, 'next-song');
+    assert.equal(nextFromB.ok, true);
+    assert.equal(nextFromB.playback.currentQueueItemId, itemC.id);
+
+    // Forward from C (end of queue) removes C and wraps to remaining song A
+    const nextFromC = await emitAck(hostSock, 'next-song');
+    assert.equal(nextFromC.ok, true);
+    assert.equal(nextFromC.playback.currentQueueItemId, itemA.id);
+
+    // Backward with only 1 song in queue restarts A from 0:00
+    await emitAck(hostSock, 'seek-song', { positionSec: 45 });
+    const restartA = await emitAck(hostSock, 'prev-song');
+    assert.equal(restartA.ok, true);
+    assert.equal(restartA.playback.currentQueueItemId, itemA.id);
+    assert.equal(restartA.playback.positionSec, 0);
+  });
+
   it('handles multi-tab presence, rejoin before/after grace window, and explicit Leave', async () => {
     const host = await fetch(`${baseUrl}/api/rooms`, {
       method: 'POST',
