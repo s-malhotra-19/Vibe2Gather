@@ -54,7 +54,7 @@ export function ChatPanel({ genre, messages, reactions = [], youId, onSendMessag
             }
             const isSelf = msg.participantId && msg.participantId === youId;
             return (
-              <div key={msg.id} className={`chat-bubble-wrap ${isSelf ? 'self' : ''}`}>
+              <div key={msg.id} className={`chat-bubble-wrap chat-msg-enter ${isSelf ? 'self' : ''}`}>
                 <div className="chat-sender-row">
                   <strong style={{ color: 'var(--theme-accent)', fontWeight: 600 }}>
                     {isSelf ? 'You' : msg.senderName}

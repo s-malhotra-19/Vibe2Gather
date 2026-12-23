@@ -45,8 +45,27 @@ export function createAuthMiddleware(roomService) {
     };
   }
 
+  function requirePermission(permissionKey) {
+    return async (req, _res, next) => {
+      try {
+        const token = extractParticipantToken(req);
+        const { room, participant } = await roomService.authenticateParticipant(
+          req.params.inviteToken,
+          token
+        );
+        roomService.requirePermission(participant, permissionKey);
+        req.room = room;
+        req.participant = participant;
+        next();
+      } catch (err) {
+        next(err);
+      }
+    };
+  }
+
   return {
     requireParticipant,
-    requireHost
+    requireHost,
+    requirePermission
   };
 }

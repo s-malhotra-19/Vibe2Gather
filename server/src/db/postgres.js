@@ -15,6 +15,7 @@ function mapRoom(row) {
     name: row.name,
     hostParticipantId: row.host_participant_id,
     genre: row.genre,
+    sceneVariant: row.scene_variant || 'rose-moon',
     playbackStatus: row.playback_status,
     currentQueueItemId: row.current_queue_item_id,
     currentVideoId: row.current_video_id,
@@ -22,12 +23,31 @@ function mapRoom(row) {
     currentChannel: row.current_channel,
     currentThumbnail: row.current_thumbnail,
     currentDurationSec: Number(row.current_duration_sec || 0),
+    currentBpm: Number(row.current_bpm || 120),
+    currentBeatOffsetMs: Number(row.current_beat_offset_ms || 0),
     playbackPositionSec: Number(row.playback_position_sec || 0),
     playbackUpdatedAtMs: Number(row.playback_updated_at_ms || 0),
     playbackVersion: Number(row.playback_version || 0),
     createdAtMs: Number(row.created_at_ms || 0),
     lastActivityAtMs: Number(row.last_activity_at_ms || 0)
   };
+}
+
+function parsePermissions(jsonStr, role) {
+  if (role === 'host') {
+    return { playback: true, skip: true, add: true, manageQueue: true };
+  }
+  try {
+    const parsed = JSON.parse(jsonStr || '{}');
+    return {
+      playback: Boolean(parsed.playback),
+      skip: Boolean(parsed.skip),
+      add: Boolean(parsed.add),
+      manageQueue: Boolean(parsed.manageQueue)
+    };
+  } catch {
+    return { playback: false, skip: false, add: false, manageQueue: false };
+  }
 }
 
 function mapParticipant(row) {
@@ -41,11 +61,28 @@ function mapParticipant(row) {
     tokenHash: row.token_hash,
     avatarColor: row.avatar_color,
     connectionState: row.connection_state,
+    isKicked: Boolean(row.is_kicked),
+    permissions: parsePermissions(row.permissions_json, row.role),
     playerState: row.player_state,
     socketId: row.socket_id,
     joinedAtMs: Number(row.joined_at_ms || 0),
     lastSeenAtMs: Number(row.last_seen_at_ms || 0),
     disconnectedAtMs: row.disconnected_at_ms ? Number(row.disconnected_at_ms) : null
+  };
+}
+
+function mapHistoryItem(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    roomId: row.room_id,
+    videoId: row.video_id,
+    title: row.title,
+    channelTitle: row.channel_title,
+    thumbnailUrl: row.thumbnail_url,
+    durationSec: Number(row.duration_sec || 0),
+    addedByName: row.added_by_name,
+    playedAtMs: Number(row.played_at_ms || 0)
   };
 }
 
@@ -91,10 +128,16 @@ export async function createPostgresDb(connectionString) {
 
   const schemaSql = fs.readFileSync(path.join(__dirname, 'schema.postgres.sql'), 'utf8');
   await pool.query(schemaSql);
-  // Safe idempotent migrations for existing PostgreSQL / Supabase databases
-  // (must run BEFORE creating the index on client_id)
+  // Safe idempotent migrations for existing PostgreSQL / Supabase / Neon databases
+  await pool.query("ALTER TABLE rooms ADD COLUMN IF NOT EXISTS scene_variant TEXT NOT NULL DEFAULT 'rose-moon';");
+  await pool.query('ALTER TABLE rooms ADD COLUMN IF NOT EXISTS current_bpm DOUBLE PRECISION NOT NULL DEFAULT 120;');
+  await pool.query('ALTER TABLE rooms ADD COLUMN IF NOT EXISTS current_beat_offset_ms INTEGER NOT NULL DEFAULT 0;');
   await pool.query('ALTER TABLE participants ADD COLUMN IF NOT EXISTS client_id TEXT;');
   await pool.query('ALTER TABLE participants ADD COLUMN IF NOT EXISTS disconnected_at_ms BIGINT;');
+  await pool.query('ALTER TABLE participants ADD COLUMN IF NOT EXISTS is_kicked INTEGER NOT NULL DEFAULT 0;');
+  await pool.query(
+    `ALTER TABLE participants ADD COLUMN IF NOT EXISTS permissions_json TEXT NOT NULL DEFAULT '{"playback":false,"skip":false,"add":false,"manageQueue":false}';`
+  );
   await pool.query(
     'CREATE INDEX IF NOT EXISTS idx_participants_room_client ON participants(room_id, client_id);'
   );
@@ -166,6 +209,7 @@ export async function createPostgresDb(connectionString) {
       const columnMap = {
         hostParticipantId: 'host_participant_id',
         genre: 'genre',
+        sceneVariant: 'scene_variant',
         playbackStatus: 'playback_status',
         currentQueueItemId: 'current_queue_item_id',
         currentVideoId: 'current_video_id',
@@ -173,6 +217,8 @@ export async function createPostgresDb(connectionString) {
         currentChannel: 'current_channel',
         currentThumbnail: 'current_thumbnail',
         currentDurationSec: 'current_duration_sec',
+        currentBpm: 'current_bpm',
+        currentBeatOffsetMs: 'current_beat_offset_ms',
         playbackPositionSec: 'playback_position_sec',
         playbackUpdatedAtMs: 'playback_updated_at_ms',
         playbackVersion: 'playback_version',
@@ -319,6 +365,8 @@ export async function createPostgresDb(connectionString) {
         role: 'role',
         tokenHash: 'token_hash',
         connectionState: 'connection_state',
+        isKicked: 'is_kicked',
+        permissions: 'permissions_json',
         playerState: 'player_state',
         socketId: 'socket_id',
         lastSeenAtMs: 'last_seen_at_ms',
@@ -330,7 +378,13 @@ export async function createPostgresDb(connectionString) {
       for (const [key, value] of Object.entries(fields)) {
         if (columnMap[key] !== undefined && value !== undefined) {
           sets.push(`${columnMap[key]} = $${idx}`);
-          values.push(value);
+          if (key === 'permissions') {
+            values.push(JSON.stringify(value));
+          } else if (key === 'isKicked') {
+            values.push(value ? 1 : 0);
+          } else {
+            values.push(value);
+          }
           idx += 1;
         }
       }
@@ -566,6 +620,98 @@ export async function createPostgresDb(connectionString) {
 
     async pruneExpiredCache(nowMs = Date.now()) {
       await pool.query('DELETE FROM youtube_cache WHERE expires_at_ms <= $1', [nowMs]);
+    },
+
+    async markClientKicked(roomId, clientId, kickedAtMs = Date.now()) {
+      if (!clientId) return;
+      await pool.query(
+        `
+        INSERT INTO kicked_clients (room_id, client_id, kicked_at_ms)
+        VALUES ($1, $2, $3)
+        ON CONFLICT(room_id, client_id) DO UPDATE SET kicked_at_ms = EXCLUDED.kicked_at_ms
+        `,
+        [roomId, clientId, kickedAtMs]
+      );
+    },
+
+    async isClientKicked(roomId, clientId) {
+      if (!clientId) return false;
+      const { rows } = await pool.query(
+        'SELECT 1 AS hit FROM kicked_clients WHERE room_id = $1 AND client_id = $2',
+        [roomId, clientId]
+      );
+      return rows.length > 0;
+    },
+
+    async addPlayedHistory(entry) {
+      await pool.query(
+        `
+        INSERT INTO played_history (
+          id, room_id, video_id, title, channel_title, thumbnail_url,
+          duration_sec, added_by_name, played_at_ms
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+        `,
+        [
+          entry.id,
+          entry.roomId,
+          entry.videoId,
+          entry.title,
+          entry.channelTitle,
+          entry.thumbnailUrl,
+          entry.durationSec ?? 0,
+          entry.addedByName || 'Listener',
+          entry.playedAtMs
+        ]
+      );
+      await pool.query(
+        `
+        DELETE FROM played_history
+        WHERE room_id = $1 AND id NOT IN (
+          SELECT id FROM played_history
+          WHERE room_id = $1
+          ORDER BY played_at_ms DESC
+          LIMIT 10
+        )
+        `,
+        [entry.roomId]
+      );
+      return this.listPlayedHistory(entry.roomId, 10);
+    },
+
+    async listPlayedHistory(roomId, limit = 10) {
+      const { rows } = await pool.query(
+        'SELECT * FROM played_history WHERE room_id = $1 ORDER BY played_at_ms DESC LIMIT $2',
+        [roomId, limit]
+      );
+      return rows.map(mapHistoryItem);
+    },
+
+    async setSongTempo(roomId, videoId, bpm, beatOffsetMs = 0, updatedAtMs = Date.now()) {
+      await pool.query(
+        `
+        INSERT INTO song_tempos (room_id, video_id, bpm, beat_offset_ms, updated_at_ms)
+        VALUES ($1,$2,$3,$4,$5)
+        ON CONFLICT(room_id, video_id) DO UPDATE SET
+          bpm = EXCLUDED.bpm,
+          beat_offset_ms = EXCLUDED.beat_offset_ms,
+          updated_at_ms = EXCLUDED.updated_at_ms
+        `,
+        [roomId, videoId, bpm, beatOffsetMs, updatedAtMs]
+      );
+      return { bpm, beatOffsetMs };
+    },
+
+    async getSongTempo(roomId, videoId) {
+      if (!videoId) return null;
+      const { rows } = await pool.query(
+        'SELECT bpm, beat_offset_ms FROM song_tempos WHERE room_id = $1 AND video_id = $2',
+        [roomId, videoId]
+      );
+      if (!rows.length) return null;
+      return {
+        bpm: Number(rows[0].bpm || 120),
+        beatOffsetMs: Number(rows[0].beat_offset_ms || 0)
+      };
     }
   };
 }

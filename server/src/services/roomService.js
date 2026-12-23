@@ -22,6 +22,40 @@ const DEFAULT_RECONNECT_GRACE_MS = 2 * 60 * 1000;
 const UNDO_TTL_MS = 18 * 1000;
 const ACTION_DEDUP_TTL_MS = 15 * 1000;
 
+export const DEFAULT_GUEST_PERMISSIONS = {
+  playback: false,
+  skip: false,
+  add: false,
+  manageQueue: false
+};
+
+export const FULL_PERMISSIONS = {
+  playback: true,
+  skip: true,
+  add: true,
+  manageQueue: true
+};
+
+export const VALID_SCENE_VARIANTS = new Set([
+  'rose-moon',
+  'paris-rain',
+  'lantern-sky',
+  'beach-bonfire'
+]);
+
+const DEFAULT_GENRE_BPM = {
+  phonk: 130,
+  'hip-hop': 92,
+  pop: 118,
+  rock: 124,
+  party: 128,
+  romantic: 82,
+  chill: 86,
+  lofi: 76,
+  sad: 72,
+  classical: 78
+};
+
 export function serializeParticipant(participant) {
   return {
     id: participant.id,
@@ -29,9 +63,26 @@ export function serializeParticipant(participant) {
     role: participant.role,
     avatarColor: participant.avatarColor,
     connectionState: participant.connectionState,
+    permissions:
+      participant.role === 'host'
+        ? { ...FULL_PERMISSIONS }
+        : { ...DEFAULT_GUEST_PERMISSIONS, ...(participant.permissions || {}) },
     playerState: participant.playerState,
     joinedAtMs: participant.joinedAtMs,
     disconnectedAtMs: participant.disconnectedAtMs || null
+  };
+}
+
+export function serializeHistoryItem(item) {
+  return {
+    id: item.id,
+    videoId: item.videoId,
+    title: item.title,
+    channelTitle: item.channelTitle,
+    thumbnailUrl: item.thumbnailUrl,
+    durationSec: item.durationSec,
+    addedByName: item.addedByName,
+    playedAtMs: item.playedAtMs
   };
 }
 
@@ -79,6 +130,8 @@ export function serializePlayback(room, serverNowMs = Date.now()) {
     channelTitle: room.currentChannel,
     thumbnailUrl: room.currentThumbnail,
     durationSec: room.currentDurationSec,
+    bpm: Number(room.currentBpm || DEFAULT_GENRE_BPM[room.genre] || 120),
+    beatOffsetMs: Number(room.currentBeatOffsetMs || 0),
     positionSec: Number(room.playbackPositionSec || 0),
     effectivePositionSec,
     updatedAtMs: room.playbackUpdatedAtMs,
@@ -420,11 +473,12 @@ export function createRoomService({ db, config }) {
     const host = participants.find((p) => p.role === 'host');
 
     const clientId = sanitizeClientId(rawClientId);
+    const isKicked = clientId ? await db.isClientKicked(room.id, clientId) : false;
     let canResume = false;
     let resumeName = null;
-    if (clientId) {
+    if (clientId && !isKicked) {
       const existing = await db.getParticipantByClientId(room.id, clientId);
-      if (existing && isParticipantWithinGrace(existing)) {
+      if (existing && !existing.isKicked && isParticipantWithinGrace(existing)) {
         canResume = true;
         resumeName = existing.displayName;
       }
@@ -434,10 +488,12 @@ export function createRoomService({ db, config }) {
       inviteToken: room.inviteToken,
       name: room.name,
       genre: room.genre,
+      sceneVariant: room.sceneVariant || 'rose-moon',
       hostName: host?.displayName || 'Host',
       participantCount: occupiedSeats,
       maxParticipants: config.maxRoomParticipants,
       isFull: !canResume && occupiedSeats >= config.maxRoomParticipants,
+      isKicked,
       canResume,
       resumeName
     };
@@ -483,12 +539,21 @@ export function createRoomService({ db, config }) {
       const clientId = sanitizeClientId(rawClientId) || null;
       const now = Date.now();
 
+      // Block kicked browsers permanently from rejoining this room
+      if (clientId && (await db.isClientKicked(room.id, clientId))) {
+        throw new AppError(
+          403,
+          'USER_KICKED',
+          'You were removed from this room by the host and cannot rejoin.'
+        );
+      }
+
       // Deduplicate per browser ID inside this room:
       // If same browser rejoins while online or within the 2-minute grace window,
       // restore the exact same member row and name (never create a duplicate!).
       if (clientId) {
         const existing = await db.getParticipantByClientId(room.id, clientId);
-        if (existing && isParticipantWithinGrace(existing, now)) {
+        if (existing && !existing.isKicked && isParticipantWithinGrace(existing, now)) {
           clearDisconnectTimer(existing.id);
           const freshToken = generateParticipantToken();
           const restored = await db.updateParticipant(existing.id, {
@@ -581,7 +646,17 @@ export function createRoomService({ db, config }) {
     }
 
     const participant = await db.getParticipantByTokenHash(hashToken(participantToken));
-    if (!participant || participant.roomId !== room.id || participant.connectionState === 'left') {
+    if (!participant || participant.roomId !== room.id) {
+      throw new AppError(401, 'INVALID_SESSION', 'Your session for this room is no longer valid.');
+    }
+    if (participant.isKicked) {
+      throw new AppError(
+        403,
+        'USER_KICKED',
+        'You were removed from this room by the host and cannot rejoin.'
+      );
+    }
+    if (participant.connectionState === 'left') {
       throw new AppError(401, 'INVALID_SESSION', 'Your session for this room is no longer valid.');
     }
 
@@ -607,9 +682,99 @@ export function createRoomService({ db, config }) {
       throw new AppError(
         403,
         'HOST_ONLY',
-        'Only the room host can change the room theme or clear the entire queue.'
+        'Only the room host can perform this action.'
       );
     }
+  }
+
+  function hasPermission(participant, permissionKey) {
+    if (!participant) return false;
+    if (participant.role === 'host') return true;
+    return Boolean(participant.permissions?.[permissionKey]);
+  }
+
+  function requirePermission(participant, permissionKey) {
+    if (!hasPermission(participant, permissionKey)) {
+      const labelMap = {
+        playback: 'play, pause, or seek',
+        skip: 'skip songs',
+        add: 'add songs',
+        manageQueue: 'remove or reorder songs'
+      };
+      throw new AppError(
+        403,
+        'PERMISSION_DENIED',
+        `Ask the host to grant you permission to ${labelMap[permissionKey] || 'do that'}.`
+      );
+    }
+  }
+
+  async function kickParticipant(room, hostParticipant, targetParticipantId) {
+    requireHost(hostParticipant);
+    return withRoomLock(room.id, async () => {
+      const target = await db.getParticipantById(targetParticipantId);
+      if (!target || target.roomId !== room.id || target.connectionState === 'left') {
+        throw new AppError(404, 'PARTICIPANT_NOT_FOUND', 'That member is no longer in the room.');
+      }
+      if (target.id === hostParticipant.id || target.role === 'host') {
+        throw new AppError(400, 'CANNOT_KICK_HOST', 'You cannot kick the host.');
+      }
+
+      clearDisconnectTimer(target.id);
+      const kickedSocketIds = [...(participantSockets.get(target.id) || [])];
+      participantSockets.delete(target.id);
+
+      const now = Date.now();
+      await db.updateParticipant(target.id, {
+        connectionState: 'left',
+        isKicked: true,
+        socketId: null,
+        playerState: 'idle',
+        lastSeenAtMs: now,
+        disconnectedAtMs: now
+      });
+      if (target.clientId) {
+        await db.markClientKicked(room.id, target.clientId, now);
+      }
+
+      const sysMsg = await addSystemMessage(
+        room,
+        `${target.displayName} was removed from the room by ${hostParticipant.displayName}.`
+      );
+      const participants = await db.listActiveParticipants(room.id, reconnectGraceMs);
+      return {
+        kicked: serializeParticipant({ ...target, connectionState: 'left', isKicked: true }),
+        kickedSocketIds,
+        participants: participants.map(serializeParticipant),
+        systemMessage: sysMsg
+      };
+    });
+  }
+
+  async function updateParticipantPermissions(room, hostParticipant, targetParticipantId, patch = {}) {
+    requireHost(hostParticipant);
+    const target = await db.getParticipantById(targetParticipantId);
+    if (!target || target.roomId !== room.id || target.connectionState === 'left' || target.isKicked) {
+      throw new AppError(404, 'PARTICIPANT_NOT_FOUND', 'Member not found.');
+    }
+    if (target.role === 'host') {
+      return serializeParticipant(target);
+    }
+
+    const current = { ...DEFAULT_GUEST_PERMISSIONS, ...(target.permissions || {}) };
+    const next = {
+      playback: patch.playback !== undefined ? Boolean(patch.playback) : current.playback,
+      skip: patch.skip !== undefined ? Boolean(patch.skip) : current.skip,
+      add: patch.add !== undefined ? Boolean(patch.add) : current.add,
+      manageQueue:
+        patch.manageQueue !== undefined ? Boolean(patch.manageQueue) : current.manageQueue
+    };
+
+    const updated = await db.updateParticipant(target.id, {
+      permissions: next,
+      lastSeenAtMs: Date.now()
+    });
+    return serializeParticipant(updated);
   }
 
   async function getRoomSnapshot(roomId, viewerParticipant = null) {
@@ -618,10 +783,11 @@ export function createRoomService({ db, config }) {
       throw new AppError(404, 'ROOM_NOT_FOUND', 'Room not found.');
     }
 
-    const [participants, queue, messages] = await Promise.all([
+    const [participants, queue, messages, history] = await Promise.all([
       db.listActiveParticipants(room.id, reconnectGraceMs),
       db.listQueue(room.id),
-      db.listChatMessages(room.id, config.maxChatHistory)
+      db.listChatMessages(room.id, config.maxChatHistory),
+      db.listPlayedHistory(room.id, 10)
     ]);
 
     return {
@@ -632,6 +798,7 @@ export function createRoomService({ db, config }) {
         inviteUrl: `${config.clientOrigin}/room/${room.inviteToken}`,
         name: room.name,
         genre: room.genre,
+        sceneVariant: room.sceneVariant || 'rose-moon',
         maxParticipants: config.maxRoomParticipants,
         reconnectGraceMs,
         createdAtMs: room.createdAtMs
@@ -639,6 +806,7 @@ export function createRoomService({ db, config }) {
       you: viewerParticipant ? serializeParticipant(viewerParticipant) : null,
       participants: participants.map(serializeParticipant),
       queue: queue.map(serializeQueueItem),
+      history: history.map(serializeHistoryItem),
       playback: serializePlayback(room),
       messages: messages.map(serializeMessage),
       youtubeConfigured: config.youtubeConfigured
@@ -751,6 +919,10 @@ export function createRoomService({ db, config }) {
         throw new AppError(404, 'QUEUE_ITEM_NOT_FOUND', 'That song is no longer in the queue.');
       }
       const startPos = startAtSec !== null ? Math.max(0, Number(startAtSec || 0)) : 0;
+      const savedTempo = await db.getSongTempo(latestRoom.id, item.videoId);
+      const bpm = savedTempo?.bpm || DEFAULT_GENRE_BPM[latestRoom.genre] || 120;
+      const beatOffsetMs = savedTempo?.beatOffsetMs || 0;
+
       const updatedRoom = await db.updateRoom(latestRoom.id, {
         playbackStatus: 'playing',
         currentQueueItemId: item.id,
@@ -759,6 +931,8 @@ export function createRoomService({ db, config }) {
         currentChannel: item.channelTitle,
         currentThumbnail: item.thumbnailUrl,
         currentDurationSec: item.durationSec,
+        currentBpm: bpm,
+        currentBeatOffsetMs: beatOffsetMs,
         playbackPositionSec: startPos,
         playbackUpdatedAtMs: now,
         playbackVersion: latestRoom.playbackVersion + 1,
@@ -881,7 +1055,7 @@ export function createRoomService({ db, config }) {
 
   async function advanceToNextSongUnlocked(
     roomId,
-    { expectedVersion = null, wrapToFirst = false } = {}
+    { expectedVersion = null } = {}
   ) {
     const room = await db.getRoomById(roomId);
     if (!room) return null;
@@ -889,48 +1063,63 @@ export function createRoomService({ db, config }) {
       return null;
     }
 
-    const queue = await db.listQueue(roomId);
+    let queue = await db.listQueue(roomId);
+    let history = null;
+
+    // Requirement 4 & 5: remove the finished or skipped song from the queue
+    // and add it to the room's 10 most recent Last Played entries.
+    if (room.currentVideoId) {
+      const finishedItem = queue.find((item) => item.id === room.currentQueueItemId);
+      const historyRows = await db.addPlayedHistory({
+        id: generateId(),
+        roomId: room.id,
+        videoId: room.currentVideoId,
+        title: room.currentTitle || finishedItem?.title || 'Untitled Track',
+        channelTitle: room.currentChannel || finishedItem?.channelTitle || 'YouTube',
+        thumbnailUrl: room.currentThumbnail || finishedItem?.thumbnailUrl || '',
+        durationSec: room.currentDurationSec || finishedItem?.durationSec || 0,
+        addedByName: finishedItem?.addedByName || 'Listener',
+        playedAtMs: Date.now()
+      });
+      history = historyRows.map(serializeHistoryItem);
+
+      if (finishedItem) {
+        queue = await db.removeQueueItem(roomId, finishedItem.id);
+      }
+    }
+
     if (!queue.length) {
       clearAutoAdvance(roomId);
       const now = Date.now();
       const updated = await db.updateRoom(roomId, {
-        playbackStatus: 'ended',
-        playbackPositionSec: room.currentDurationSec || 0,
+        playbackStatus: 'idle',
+        currentQueueItemId: null,
+        currentVideoId: null,
+        currentTitle: null,
+        currentChannel: null,
+        currentThumbnail: null,
+        currentDurationSec: 0,
+        playbackPositionSec: 0,
         playbackUpdatedAtMs: now,
         playbackVersion: room.playbackVersion + 1,
         lastActivityAtMs: now
       });
-      return { playback: serializePlayback(updated, now), queue: [] };
-    }
-
-    const currentIdx = queue.findIndex((item) => item.id === room.currentQueueItemId);
-    let nextItem = null;
-    if (currentIdx >= 0 && currentIdx + 1 < queue.length) {
-      nextItem = queue[currentIdx + 1];
-    } else if (currentIdx === -1 && queue.length > 0) {
-      nextItem = queue[0];
-    } else if (wrapToFirst && queue.length > 0) {
-      nextItem = queue[0];
-    }
-
-    if (!nextItem) {
-      clearAutoAdvance(roomId);
-      const now = Date.now();
-      const updated = await db.updateRoom(roomId, {
-        playbackStatus: 'ended',
-        playbackPositionSec: room.currentDurationSec || 0,
-        playbackUpdatedAtMs: now,
-        playbackVersion: room.playbackVersion + 1,
-        lastActivityAtMs: now
-      });
-      return { playback: serializePlayback(updated, now), queue: queue.map(serializeQueueItem) };
+      return {
+        playback: serializePlayback(updated, now),
+        queue: [],
+        history: history || (await db.listPlayedHistory(roomId, 10)).map(serializeHistoryItem)
+      };
     }
 
     const playback = await playTrackOrResumeUnlocked(room, {
-      queueItemId: nextItem.id,
+      queueItemId: queue[0].id,
       startAtSec: 0
     });
-    return { playback, queue: queue.map(serializeQueueItem) };
+    return {
+      playback,
+      queue: queue.map(serializeQueueItem),
+      history: history || (await db.listPlayedHistory(roomId, 10)).map(serializeHistoryItem)
+    };
   }
 
   async function advanceToNextSong(roomId, options = {}) {
@@ -1215,6 +1404,40 @@ export function createRoomService({ db, config }) {
     });
   }
 
+  async function changeSceneVariant(room, rawVariant) {
+    const variant = String(rawVariant || '').trim().toLowerCase();
+    if (!VALID_SCENE_VARIANTS.has(variant)) {
+      throw new AppError(400, 'INVALID_SCENE', 'Invalid scene variant.');
+    }
+    await db.updateRoom(room.id, {
+      sceneVariant: variant,
+      lastActivityAtMs: Date.now()
+    });
+    return { sceneVariant: variant };
+  }
+
+  async function setSongTempo(room, rawBpm, rawOffsetMs = 0) {
+    return withRoomLock(room.id, async () => {
+      const latestRoom = await db.getRoomById(room.id);
+      if (!latestRoom.currentVideoId) {
+        throw new AppError(400, 'NO_ACTIVE_SONG', 'Play a song before setting tempo.');
+      }
+      const bpm = Math.max(40, Math.min(240, Math.round(Number(rawBpm) * 10) / 10));
+      if (!Number.isFinite(bpm)) {
+        throw new AppError(400, 'INVALID_TEMPO', 'BPM must be a number between 40 and 240.');
+      }
+      const beatOffsetMs = Math.max(0, Math.min(60000, Math.round(Number(rawOffsetMs || 0))));
+      await db.setSongTempo(latestRoom.id, latestRoom.currentVideoId, bpm, beatOffsetMs);
+      const updatedRoom = await db.updateRoom(latestRoom.id, {
+        currentBpm: bpm,
+        currentBeatOffsetMs: beatOffsetMs,
+        playbackVersion: latestRoom.playbackVersion + 1,
+        lastActivityAtMs: Date.now()
+      });
+      return serializePlayback(updatedRoom);
+    });
+  }
+
   async function addUserChatMessage(room, participant, rawBody) {
     const body = sanitizeChatMessage(rawBody);
     if (!body) {
@@ -1271,6 +1494,10 @@ export function createRoomService({ db, config }) {
     joinRoom,
     authenticateParticipant,
     requireHost,
+    hasPermission,
+    requirePermission,
+    kickParticipant,
+    updateParticipantPermissions,
     getRoomSnapshot,
     markParticipantOnline,
     markParticipantDisconnected,
@@ -1287,6 +1514,8 @@ export function createRoomService({ db, config }) {
     reorderQueue,
     clearQueue,
     changeGenre,
+    changeSceneVariant,
+    setSongTempo,
     addUserChatMessage,
     getExcludedVideoIdsForRecs,
     cleanupStaleRooms,

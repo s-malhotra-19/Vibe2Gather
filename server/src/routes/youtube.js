@@ -11,8 +11,8 @@ export function createYouTubeRouter({ youtubeService, recommendationService, roo
     message: 'YouTube search rate limit reached. Please wait a moment.'
   });
 
-  // Shared YouTube search for all authenticated room members (API key stays strictly on backend)
-  router.get('/search', auth.requireParticipant(), searchLimiter, async (req, res, next) => {
+  // YouTube search requires host OR 'add' permission (API key stays strictly on backend)
+  router.get('/search', auth.requirePermission('add'), searchLimiter, async (req, res, next) => {
     try {
       const query = sanitizeSearchQuery(req.query.q);
       const maxResults = Math.min(20, Math.max(1, Number(req.query.limit || 12)));
@@ -23,8 +23,8 @@ export function createYouTubeRouter({ youtubeService, recommendationService, roo
     }
   });
 
-  // Shared YouTube playlist import for all authenticated room members
-  router.post('/playlist', auth.requireParticipant(), searchLimiter, async (req, res, next) => {
+  // YouTube playlist import requires host OR 'add' permission
+  router.post('/playlist', auth.requirePermission('add'), searchLimiter, async (req, res, next) => {
     try {
       const url = req.body?.url || req.body?.playlistId || '';
       const result = await youtubeService.importPlaylist(url);

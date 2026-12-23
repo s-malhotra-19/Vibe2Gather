@@ -1,25 +1,105 @@
 /**
- * Renders each theme's signature slow, alive background scene behind the app.
- * Strictly pointer-events: none and z-index: 0 so YouTube controls & UI stay unobstructed.
- * All animations pause automatically under prefers-reduced-motion: reduce.
+ * Renders each theme's unique alive animated background scene.
+ * Strictly pointer-events: none and z-index: 0 so YouTube player/controls stay unobstructed.
+ * When `paused` is true (song paused, tab hidden, pocket mode, or reduced motion),
+ * parent sets [data-anim-paused="true"] and CSS pauses all animations smoothly.
  */
-export function ThemeScene({ genre }) {
+export function ThemeScene({ genre, sceneVariant = 'rose-moon', paused = false }) {
+  const pausedClass = paused ? 'is-paused' : '';
+
   if (genre === 'romantic') {
-    return (
-      <div className="theme-scene scene-romantic" aria-hidden="true">
-        <div className="rom-lanterns">
-          <span className="rom-lantern l1" />
-          <span className="rom-lantern l2" />
-          <span className="rom-lantern l3" />
-          <span className="rom-lantern l4" />
-          <span className="rom-lantern l5" />
-          <span className="rom-lantern l6" />
+    const variant = sceneVariant || 'rose-moon';
+
+    if (variant === 'paris-rain') {
+      return (
+        <div className={`theme-scene scene-romantic scene-paris-rain ${pausedClass}`} aria-hidden="true">
+          <div className="pr-stars" />
+          <div className="pr-rain r1" />
+          <div className="pr-rain r2" />
+          <div className="pr-lamp left"><span className="pr-glow" /></div>
+          <div className="pr-lamp right"><span className="pr-glow" /></div>
+          <svg className="pr-skyline" viewBox="0 0 1440 160" preserveAspectRatio="none">
+            <path d="M0,126 L120,126 L120,90 L190,90 L190,126 L670,126 L700,48 L720,4 L740,48 L770,126 L1240,126 L1240,86 L1320,86 L1320,126 L1440,126 L1440,160 L0,160 Z" fill="#170a1c" />
+          </svg>
+          <div className="pr-puddles">
+            <span className="pr-ripple p1" />
+            <span className="pr-ripple p2" />
+            <span className="pr-ripple p3" />
+          </div>
+          <div className="romantic-clouds">
+            <div className="romantic-cloud c1" />
+            <div className="romantic-cloud c2" />
+          </div>
         </div>
+      );
+    }
+
+    if (variant === 'lantern-sky') {
+      return (
+        <div className={`theme-scene scene-romantic scene-lantern-sky ${pausedClass}`} aria-hidden="true">
+          <div className="ls-layer far">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <span key={i} className={`ls-lantern f${i + 1}`} />
+            ))}
+          </div>
+          <div className="ls-layer mid">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <span key={i} className={`ls-lantern m${i + 1}`} />
+            ))}
+          </div>
+          <div className="ls-layer near">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <span key={i} className={`ls-lantern n${i + 1}`} />
+            ))}
+          </div>
+          <div className="romantic-clouds">
+            <div className="romantic-cloud c1" />
+            <div className="romantic-cloud c3" />
+          </div>
+        </div>
+      );
+    }
+
+    if (variant === 'beach-bonfire') {
+      return (
+        <div className={`theme-scene scene-romantic scene-beach-bonfire ${pausedClass}`} aria-hidden="true">
+          <div className="bf-moon" />
+          <div className="bf-wave w1" />
+          <div className="bf-wave w2" />
+          <div className="bf-shore" />
+          <div className="bf-fire-wrap">
+            <div className="bf-glow" />
+            <div className="bf-flame f1" />
+            <div className="bf-flame f2" />
+            <div className="bf-flame f3" />
+            <div className="bf-logs" />
+            <span className="bf-spark s1" />
+            <span className="bf-spark s2" />
+            <span className="bf-spark s3" />
+            <span className="bf-spark s4" />
+          </div>
+          <div className="romantic-clouds">
+            <div className="romantic-cloud c2" />
+          </div>
+        </div>
+      );
+    }
+
+    // Default Romantic sub-scene: Rose Moon
+    return (
+      <div className={`theme-scene scene-romantic scene-rose-moon ${pausedClass}`} aria-hidden="true">
+        <div className="rom-moon" />
         <div className="rom-sparkles">
           <span className="s1" /><span className="s2" /><span className="s3" />
           <span className="s4" /><span className="s5" /><span className="s6" />
         </div>
-        {/* Exclusive slowly drifting clouds at the bottom for Romantic */}
+        <div className="rom-floating-hearts">
+          <span className="fh h1">♥</span>
+          <span className="fh h2">♥</span>
+          <span className="fh h3">♥</span>
+          <span className="fh h4">♥</span>
+          <span className="fh h5">♥</span>
+        </div>
         <div className="romantic-clouds">
           <div className="romantic-cloud c1" />
           <div className="romantic-cloud c2" />
@@ -27,17 +107,13 @@ export function ThemeScene({ genre }) {
         </div>
         <svg className="rom-horizon" viewBox="0 0 1440 160" preserveAspectRatio="none">
           <path d="M0,105 Q360,50 720,98 T1440,86 L1440,160 L0,160 Z" fill="#1e0b22" />
-          {/* Parked cozy car silhouettes */}
-          <path d="M130,118 C136,100 154,96 184,96 C214,96 226,104 234,118 L244,122 L244,140 L118,140 L118,122 Z" fill="#120714" />
-          <circle cx="236" cy="128" r="5" fill="#ff9bb5" opacity="0.55" />
-          <path d="M1190,116 C1196,98 1216,94 1246,94 C1274,94 1290,102 1298,116 L1308,120 L1308,138 L1180,138 L1180,120 Z" fill="#120714" />
-          <circle cx="1188" cy="126" r="5" fill="#ff9bb5" opacity="0.5" />
-          {/* Cozy blanket couple silhouette */}
-          <ellipse cx="780" cy="144" rx="108" ry="14" fill="#d9729a" opacity="0.55" />
-          <circle cx="764" cy="94" r="14" fill="#120714" />
-          <circle cx="792" cy="97" r="13" fill="#120714" />
-          <path d="M744,142 C744,116 756,106 772,108 C786,106 806,112 812,142 Z" fill="#120714" />
-          <path d="M778,76 C778,68 790,68 790,76 C790,82 778,89 778,89 C778,89 766,82 766,76 C766,68 778,68 778,76 Z" fill="#f9c5d5" className="rom-heart-pulse" />
+          <ellipse cx="780" cy="144" rx="108" ry="14" fill="#d9729a" opacity="0.52" />
+          <g className="rom-couple-sway">
+            <circle cx="764" cy="94" r="14" fill="#120714" />
+            <circle cx="792" cy="97" r="13" fill="#120714" />
+            <path d="M744,142 C744,116 756,106 772,108 C786,106 806,112 812,142 Z" fill="#120714" />
+            <path d="M778,76 C778,68 790,68 790,76 C790,82 778,89 778,89 C778,89 766,82 766,76 C766,68 778,68 778,76 Z" fill="#f9c5d5" className="rom-heart-pulse" />
+          </g>
         </svg>
       </div>
     );
@@ -45,43 +121,117 @@ export function ThemeScene({ genre }) {
 
   if (genre === 'phonk') {
     return (
-      <div className="theme-scene scene-phonk" aria-hidden="true">
+      <div className={`theme-scene scene-phonk ${pausedClass}`} aria-hidden="true">
         <div className="phonk-underglow" />
+        <div className="phonk-road">
+          <div className="phonk-road-lines" />
+        </div>
         <div className="phonk-floor-bar">
           <div className="phonk-speaker left-lg">
-            <div className="phonk-ring" /><div className="phonk-cone" />
+            <div className="phonk-ring" /><div className="phonk-cone beat-boom" />
           </div>
           <div className="phonk-speaker left-sm">
-            <div className="phonk-cone sm" />
+            <div className="phonk-cone sm beat-boom" />
           </div>
-          <svg className="phonk-car" viewBox="0 0 360 150" aria-hidden="true">
-            <path d="M35,112 L52,70 L108,28 L252,28 L308,70 L325,112 L325,138 L286,138 L286,124 L74,124 L74,138 L35,138 Z" fill="#050505" stroke="#e10600" strokeWidth="3.5" />
-            <path d="M68,68 L114,34 L246,34 L292,68 Z" fill="#2c0505" stroke="#e10600" strokeWidth="2" />
-            <polygon points="48,86 112,92 108,104 46,98" fill="#fff4df" className="phonk-headlight" />
-            <polygon points="312,86 248,92 252,104 314,98" fill="#fff4df" className="phonk-headlight" />
-            <rect x="122" y="100" width="116" height="5" fill="#e10600" rx="2" />
-            <rect x="128" y="110" width="104" height="4" fill="#e10600" rx="2" />
-          </svg>
+
+          <div className="phonk-car-wrap">
+            <div className="phonk-smoke-trail">
+              <span className="smk k1" />
+              <span className="smk k2" />
+              <span className="smk k3" />
+              <span className="smk k4" />
+            </div>
+            <svg className="phonk-car-side" viewBox="0 0 380 128">
+              <path
+                d="M24,88 L42,66 L98,60 L150,24 L268,24 L318,56 L354,68 L358,92 L322,94 L322,98 L62,98 L58,92 Z"
+                fill="#070708"
+                stroke="#e10600"
+                strokeWidth="3"
+              />
+              <path d="M128,58 L158,31 L258,31 L294,56 Z" fill="#2c0505" stroke="#e10600" strokeWidth="2" />
+              <polygon points="348,70 378,74 378,94 348,84" fill="#fff3d6" opacity="0.72" className="phonk-headlight" />
+              <rect x="26" y="72" width="18" height="6" fill="#ff1a1a" rx="2" />
+              <g className="phonk-wheel w-rear">
+                <circle cx="96" cy="94" r="24" fill="#0b0b0c" stroke="#e10600" strokeWidth="3" />
+                <circle cx="96" cy="94" r="11" fill="none" stroke="#999" strokeWidth="2" strokeDasharray="6 6" />
+              </g>
+              <g className="phonk-wheel w-front">
+                <circle cx="288" cy="94" r="24" fill="#0b0b0c" stroke="#e10600" strokeWidth="3" />
+                <circle cx="288" cy="94" r="11" fill="none" stroke="#999" strokeWidth="2" strokeDasharray="6 6" />
+              </g>
+            </svg>
+          </div>
+
           <div className="phonk-speaker right-sm">
-            <div className="phonk-cone sm" />
+            <div className="phonk-cone sm beat-boom" />
           </div>
           <div className="phonk-speaker right-lg">
-            <div className="phonk-ring" /><div className="phonk-cone" />
+            <div className="phonk-ring" /><div className="phonk-cone beat-boom" />
           </div>
         </div>
       </div>
     );
   }
 
+  if (genre === 'hip-hop') {
+    return (
+      <div className={`theme-scene scene-hiphop ${pausedClass}`} aria-hidden="true">
+        <div className="hh-graffiti" />
+        <div className="hh-floor" />
+        <div className="hh-stage">
+          <div className="hh-turntable left">
+            <div className="hh-platter" />
+          </div>
+          <div className="hh-boombox">
+            <div className="hh-woofer beat-boom"><span /><span /></div>
+            <div className="hh-deck" />
+            <div className="hh-woofer beat-boom"><span /><span /></div>
+          </div>
+          <div className="hh-turntable right">
+            <div className="hh-platter" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (genre === 'lofi') {
+    return (
+      <div className={`theme-scene scene-lofi ${pausedClass}`} aria-hidden="true">
+        <div className="lofi-rain" />
+        <div className="lofi-lamp-glow" />
+        <div className="lofi-city">
+          <span className="b1"><i /><i /></span>
+          <span className="b2"><i /></span>
+          <span className="b3"><i /><i /></span>
+          <span className="b4"><i /><i /></span>
+          <span className="b5"><i /></span>
+          <span className="b6"><i /><i /></span>
+          <span className="b7"><i /></span>
+          <span className="b8"><i /><i /></span>
+        </div>
+        <div className="lofi-cat">
+          <div className="lofi-tail" />
+        </div>
+        <div className="lofi-chai">
+          <span className="chai-steam s1" />
+          <span className="chai-steam s2" />
+          <span className="chai-steam s3" />
+        </div>
+        <div className="lofi-lamp" />
+        <div className="lofi-desk" />
+      </div>
+    );
+  }
+
   if (genre === 'chill') {
     return (
-      <div className="theme-scene scene-chill" aria-hidden="true">
+      <div className={`theme-scene scene-chill ${pausedClass}`} aria-hidden="true">
         <div className="chill-sun" />
-        <div className="chill-wave" />
-        <svg className="chill-beach" viewBox="0 0 1440 175" preserveAspectRatio="none">
-          <path d="M0,78 Q720,-8 1440,86 L1440,175 L0,175 Z" fill="#174459" />
-          <path d="M0,84 Q720,2 1440,92 L1440,175 L0,175 Z" fill="#e4c397" />
-          {/* Pastel surfboards */}
+        <div className="chill-wave w1" />
+        <div className="chill-wave w2" />
+        <svg className="chill-beach" viewBox="0 0 1440 165" preserveAspectRatio="none">
+          <path d="M0,78 Q720,-6 1440,88 L1440,165 L0,165 Z" fill="#e4c397" />
           <g className="chill-board b1">
             <ellipse cx="166" cy="96" rx="14" ry="52" transform="rotate(-14 166 96)" fill="#ff8f80" />
           </g>
@@ -96,31 +246,18 @@ export function ThemeScene({ genre }) {
     );
   }
 
-  if (genre === 'hip-hop') {
-    return (
-      <div className="theme-scene scene-hiphop" aria-hidden="true">
-        <div className="hh-floor" />
-        <div className="hh-boombox">
-          <div className="hh-woofer"><span /><span /></div>
-          <div className="hh-deck" />
-          <div className="hh-woofer"><span /><span /></div>
-        </div>
-      </div>
-    );
-  }
-
   if (genre === 'rock') {
     return (
-      <div className="theme-scene scene-rock" aria-hidden="true">
+      <div className={`theme-scene scene-rock ${pausedClass}`} aria-hidden="true">
         <div className="rock-beam b1" />
         <div className="rock-beam b2" />
         <div className="rock-beam b3" />
         <div className="rock-beam b4" />
         <div className="rock-amps left">
-          <div className="rock-cab" /><div className="rock-cab" />
+          <div className="rock-cab beat-boom" /><div className="rock-cab beat-boom" />
         </div>
         <div className="rock-amps right">
-          <div className="rock-cab" /><div className="rock-cab" />
+          <div className="rock-cab beat-boom" /><div className="rock-cab beat-boom" />
         </div>
         <div className="rock-crowd" />
       </div>
@@ -129,23 +266,23 @@ export function ThemeScene({ genre }) {
 
   if (genre === 'pop') {
     return (
-      <div className="theme-scene scene-pop" aria-hidden="true">
-        <span className="pop-orb o1" />
+      <div className={`theme-scene scene-pop ${pausedClass}`} aria-hidden="true">
+        <span className="pop-orb beat-boom o1" />
         <span className="pop-orb o2" />
         <span className="pop-orb o3" />
         <span className="pop-orb o4" />
-        <span className="pop-orb o5" />
+        <span className="pop-orb beat-boom o5" />
         <span className="pop-orb o6" />
         <span className="pop-orb o7" />
         <span className="pop-orb o8" />
-        <span className="pop-orb o9" />
+        <span className="pop-orb beat-boom o9" />
       </div>
     );
   }
 
   if (genre === 'classical') {
     return (
-      <div className="theme-scene scene-classical" aria-hidden="true">
+      <div className={`theme-scene scene-classical ${pausedClass}`} aria-hidden="true">
         <div className="cls-curtain left" />
         <div className="cls-curtain right" />
         <div className="cls-stage-glow" />
@@ -166,7 +303,7 @@ export function ThemeScene({ genre }) {
 
   if (genre === 'sad') {
     return (
-      <div className="theme-scene scene-sad" aria-hidden="true">
+      <div className={`theme-scene scene-sad ${pausedClass}`} aria-hidden="true">
         <div className="sad-rain r1" />
         <div className="sad-rain r2" />
         <svg className="sad-horizon" viewBox="0 0 1440 165" preserveAspectRatio="none">
@@ -180,28 +317,12 @@ export function ThemeScene({ genre }) {
     );
   }
 
-  if (genre === 'lofi') {
-    return (
-      <div className="theme-scene scene-lofi" aria-hidden="true">
-        <div className="lofi-lamp-glow" />
-        <div className="lofi-city">
-          <span className="b1" /><span className="b2" /><span className="b3" />
-          <span className="b4" /><span className="b5" /><span className="b6" />
-          <span className="b7" /><span className="b8" />
-        </div>
-        <div className="lofi-cat" />
-        <div className="lofi-lamp" />
-        <div className="lofi-desk" />
-      </div>
-    );
-  }
-
   if (genre === 'party') {
     return (
-      <div className="theme-scene scene-party" aria-hidden="true">
+      <div className={`theme-scene scene-party ${pausedClass}`} aria-hidden="true">
         <div className="party-ball-wrap">
           <div className="party-wire" />
-          <div className="party-ball" />
+          <div className="party-ball beat-boom" />
         </div>
         <div className="party-confetti c1" />
         <div className="party-confetti c2" />

@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS rooms (
   name TEXT NOT NULL,
   host_participant_id TEXT,
   genre TEXT NOT NULL DEFAULT 'chill',
+  scene_variant TEXT NOT NULL DEFAULT 'rose-moon',
   playback_status TEXT NOT NULL DEFAULT 'idle',
   current_queue_item_id TEXT,
   current_video_id TEXT,
@@ -15,6 +16,8 @@ CREATE TABLE IF NOT EXISTS rooms (
   current_channel TEXT,
   current_thumbnail TEXT,
   current_duration_sec INTEGER NOT NULL DEFAULT 0,
+  current_bpm DOUBLE PRECISION NOT NULL DEFAULT 120,
+  current_beat_offset_ms INTEGER NOT NULL DEFAULT 0,
   playback_position_sec DOUBLE PRECISION NOT NULL DEFAULT 0,
   playback_updated_at_ms BIGINT NOT NULL,
   playback_version INTEGER NOT NULL DEFAULT 0,
@@ -34,7 +37,9 @@ CREATE TABLE IF NOT EXISTS participants (
   role TEXT NOT NULL CHECK (role IN ('host', 'guest')),
   token_hash TEXT NOT NULL UNIQUE,
   avatar_color TEXT NOT NULL,
-  connection_state TEXT NOT NULL DEFAULT 'online' CHECK (connection_state IN ('online', 'reconnecting', 'left')),
+  connection_state TEXT NOT NULL DEFAULT 'online' CHECK (connection_state IN ('online', 'reconnecting', 'left', 'kicked')),
+  is_kicked INTEGER NOT NULL DEFAULT 0,
+  permissions_json TEXT NOT NULL DEFAULT '{"playback":false,"skip":false,"add":false,"manageQueue":false}',
   player_state TEXT NOT NULL DEFAULT 'idle',
   socket_id TEXT,
   joined_at_ms BIGINT NOT NULL,
@@ -82,3 +87,33 @@ CREATE TABLE IF NOT EXISTS youtube_cache (
 );
 
 CREATE INDEX IF NOT EXISTS idx_youtube_cache_expires ON youtube_cache(expires_at_ms);
+
+CREATE TABLE IF NOT EXISTS kicked_clients (
+  room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  client_id TEXT NOT NULL,
+  kicked_at_ms BIGINT NOT NULL,
+  PRIMARY KEY (room_id, client_id)
+);
+
+CREATE TABLE IF NOT EXISTS played_history (
+  id TEXT PRIMARY KEY,
+  room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  video_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  channel_title TEXT NOT NULL,
+  thumbnail_url TEXT NOT NULL,
+  duration_sec INTEGER NOT NULL DEFAULT 0,
+  added_by_name TEXT NOT NULL,
+  played_at_ms BIGINT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_history_room_time ON played_history(room_id, played_at_ms DESC);
+
+CREATE TABLE IF NOT EXISTS song_tempos (
+  room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  video_id TEXT NOT NULL,
+  bpm DOUBLE PRECISION NOT NULL DEFAULT 120,
+  beat_offset_ms INTEGER NOT NULL DEFAULT 0,
+  updated_at_ms BIGINT NOT NULL,
+  PRIMARY KEY (room_id, video_id)
+);

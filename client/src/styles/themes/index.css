@@ -8,6 +8,7 @@
 @import './sad.css';
 @import './lofi.css';
 @import './party.css';
+@import '../upgrades.css';
 
 /* Shared ambient backdrop shell & scene container */
 .room-shell {

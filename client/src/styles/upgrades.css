@@ -1,0 +1,839 @@
+/* =================================================================
+   SYNC SOUND UPGRADES:
+   - Generous layout spacing so theme scenes stay clearly visible
+   - Pocket Mode Lock Screen (OLED black, 2s hold progress ring)
+   - Kick confirmation & per-user permission toggle chips
+   - Persistent mobile Music/Chat tab bar + unread badge
+   - Beat-synced motion & global pause/reduced-motion rules
+   - Romantic 4 sub-scenes, Phonk drift car, Hip-Hop turntables,
+     Lo-fi rain/cat tail/chai steam, Chill waves & per-theme transitions
+   ================================================================= */
+
+/* ---------- 1. Beat-sync hook & global animation pause ---------- */
+.beat-boom {
+  transform: scale(var(--beat-scale, 1));
+  will-change: transform;
+}
+
+[data-anim-paused='true'] .theme-scene *,
+[data-anim-paused='true'] .romantic-vinyl,
+[data-anim-paused='true'] .romantic-cloud,
+.theme-scene.is-paused * {
+  animation-play-state: paused !important;
+}
+
+/* ---------- 2. Generous spacing so scenes breathe around panels ---------- */
+.room-main {
+  max-width: 1280px !important;
+  gap: 26px !important;
+  padding: 24px 36px 168px !important;
+  grid-template-columns: minmax(0, 1.48fr) minmax(300px, 370px) !important;
+}
+
+.sidebar-col {
+  height: min(640px, calc(100vh - 150px)) !important;
+  min-height: 440px !important;
+  gap: 18px !important;
+}
+
+.queue-card .track-list {
+  max-height: 290px;
+}
+
+/* Dedicated open scene strip on phones so panels never cover the whole scene */
+.mobile-scene-spacer {
+  display: none;
+}
+
+/* ---------- 3. Persistent sticky mobile Music / Chat tab bar ---------- */
+@media (max-width: 1080px) {
+  .room-main {
+    padding: 16px 16px 24px !important;
+    gap: 16px !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .sidebar-col {
+    position: static !important;
+    height: min(62vh, 520px) !important;
+    min-height: 380px !important;
+  }
+
+  .mobile-pane-switcher {
+    position: sticky;
+    top: 58px;
+    z-index: 28;
+    display: flex !important;
+    gap: 8px;
+    padding: 8px 16px;
+    background: rgba(9, 11, 18, 0.84);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .mobile-tab-btn {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: var(--theme-btn-radius, 12px);
+    border: 1px solid var(--theme-border);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    font-size: 0.9rem;
+    font-weight: 700;
+    transition: transform 0.14s ease, background 0.2s ease, border-color 0.2s ease;
+  }
+
+  .mobile-tab-btn.active {
+    background: var(--theme-accent);
+    color: var(--theme-btn-text, #07080d);
+    border-color: var(--theme-accent);
+  }
+
+  .mobile-scene-spacer {
+    display: block;
+    height: 155px;
+    pointer-events: none;
+  }
+}
+
+.unread-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* ---------- 4. Pocket Mode Lock Screen (OLED black, 2s hold ring) ---------- */
+.pocket-lock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #000000;
+  color: #f4f4f5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 72px 28px 64px;
+  text-align: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: contain;
+}
+
+.pocket-lock-clock {
+  font-family: var(--font-mono);
+  font-size: clamp(2.8rem, 11vw, 4.4rem);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.pocket-lock-title {
+  font-size: clamp(1rem, 3.8vw, 1.3rem);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.72);
+  max-width: 460px;
+  line-height: 1.45;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.pocket-unlock-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.pocket-unlock-btn {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  transition: transform 0.15s ease, background 0.2s ease;
+}
+
+.pocket-unlock-btn.holding {
+  transform: scale(0.95);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.pocket-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.pocket-unlock-hint {
+  font-size: 0.84rem;
+  color: rgba(255, 255, 255, 0.56);
+  letter-spacing: 0.03em;
+}
+
+/* ---------- 5. Kick & per-user Permission toggle chips ---------- */
+.participant-card-item {
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  padding-bottom: 4px;
+}
+
+.kick-trigger {
+  color: var(--text-muted);
+}
+.kick-trigger:hover {
+  color: #fb7185 !important;
+  background: rgba(244, 63, 94, 0.14) !important;
+}
+
+.kick-confirm-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.perm-chip-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 2px 8px 6px 50px;
+}
+
+.perm-chip {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  transition: all 0.16s ease;
+}
+
+.perm-chip:hover {
+  border-color: var(--theme-accent);
+  color: var(--text-primary);
+}
+
+.perm-chip.active {
+  background: var(--theme-accent);
+  border-color: var(--theme-accent);
+  color: var(--theme-btn-text, #07080d);
+}
+
+.perm-summary-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px 6px 50px;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.perm-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--theme-border);
+  color: var(--theme-accent);
+  font-weight: 600;
+}
+
+.tap-tempo-btn {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+/* ---------- 6. Romantic sub-scene pill bar ---------- */
+.scene-pill-bar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px 0;
+}
+
+.scene-pill-btn {
+  border: 1px solid rgba(249, 197, 213, 0.42);
+  background: rgba(28, 12, 33, 0.56);
+  color: #fff3f7;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 0.84rem;
+  padding: 5px 14px;
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  transition: transform 0.16s ease, background 0.25s ease, color 0.25s ease;
+}
+
+.scene-pill-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: rgba(249, 197, 213, 0.28);
+}
+
+.scene-pill-btn.active {
+  background: #f9c5d5;
+  color: #3a1226;
+  border-color: #f9c5d5;
+  font-weight: 700;
+}
+
+/* ---------- 7. Per-theme transition personalities ---------- */
+.tab-body-enter,
+.chat-msg-enter,
+.queue-item-enter {
+  animation: fadeSoftIn 0.28s ease;
+}
+
+@keyframes fadeSoftIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Phonk: sharp glitchy transitions */
+[data-genre='phonk'] .chat-msg-enter,
+[data-genre='phonk'] .queue-item-enter,
+[data-genre='phonk'] .tab-body-enter {
+  animation: phonkGlitchIn 0.22s steps(3, end);
+}
+@keyframes phonkGlitchIn {
+  0% { opacity: 0; transform: translateX(-8px); }
+  50% { opacity: 0.85; transform: translateX(4px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+/* Hip-Hop: bouncy punchy transitions */
+[data-genre='hip-hop'] .chat-msg-enter,
+[data-genre='hip-hop'] .queue-item-enter,
+[data-genre='hip-hop'] .tab-body-enter {
+  animation: hiphopPunchIn 0.28s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+@keyframes hiphopPunchIn {
+  0% { opacity: 0; transform: translateY(10px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Lo-fi: slow soft fades */
+[data-genre='lofi'] .chat-msg-enter,
+[data-genre='lofi'] .queue-item-enter,
+[data-genre='lofi'] .tab-body-enter {
+  animation: lofiFadeIn 0.5s ease-out;
+}
+@keyframes lofiFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- 8. Romantic 4 Sub-Scenes ---------- */
+.rom-moon {
+  position: absolute;
+  top: 12%;
+  right: 16%;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff5dc 0%, #f9d8c5 70%, rgba(249, 216, 197, 0) 100%);
+  box-shadow: 0 0 60px rgba(255, 224, 192, 0.4);
+  animation: romMoonGlow 8s ease-in-out infinite alternate;
+}
+@keyframes romMoonGlow {
+  0% { opacity: 0.84; transform: scale(1); }
+  100% { opacity: 1; transform: scale(1.05); }
+}
+
+.rom-floating-hearts .fh {
+  position: absolute;
+  bottom: 90px;
+  color: #f9c5d5;
+  opacity: 0;
+  font-size: 1.05rem;
+  animation: heartFloatUp 16s ease-in infinite;
+}
+.rom-floating-hearts .h1 { left: 16%; animation-delay: 0s; }
+.rom-floating-hearts .h2 { left: 38%; animation-delay: -4s; font-size: 0.85rem; }
+.rom-floating-hearts .h3 { left: 58%; animation-delay: -8s; }
+.rom-floating-hearts .h4 { left: 74%; animation-delay: -11s; font-size: 1.2rem; }
+.rom-floating-hearts .h5 { left: 88%; animation-delay: -6s; font-size: 0.9rem; }
+@keyframes heartFloatUp {
+  0% { opacity: 0; transform: translateY(0) translateX(0); }
+  15% { opacity: 0.55; }
+  80% { opacity: 0.35; }
+  100% { opacity: 0; transform: translateY(-65vh) translateX(18px); }
+}
+
+.rom-couple-sway {
+  transform-origin: 778px 142px;
+  animation: coupleSway 7s ease-in-out infinite alternate;
+}
+@keyframes coupleSway {
+  0% { transform: rotate(-1.2deg); }
+  100% { transform: rotate(1.2deg); }
+}
+
+/* Paris Rain sub-scene */
+.pr-stars {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 240, 245, 0.35) 1.5px, transparent 2px);
+  background-size: 110px 90px;
+  opacity: 0.35;
+}
+.pr-rain {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(180deg, rgba(249, 197, 213, 0.35), transparent 80%);
+  background-size: 1.5px 42px;
+  background-repeat: repeat;
+  -webkit-mask-image: repeating-linear-gradient(90deg, transparent 0 42px, #000 42px 44px);
+  mask-image: repeating-linear-gradient(90deg, transparent 0 42px, #000 42px 44px);
+  animation: parisRainFall 2.6s linear infinite;
+  opacity: 0.35;
+}
+.pr-rain.r2 {
+  opacity: 0.22;
+  animation-duration: 3.4s;
+  transform: translateX(18px);
+}
+@keyframes parisRainFall {
+  from { background-position: 0 0; }
+  to { background-position: 0 180px; }
+}
+.pr-lamp {
+  position: absolute;
+  bottom: 34px;
+  width: 6px;
+  height: 150px;
+  background: #140819;
+}
+.pr-lamp.left { left: 14%; }
+.pr-lamp.right { right: 14%; }
+.pr-glow {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffe3ad;
+  box-shadow: 0 0 42px 16px rgba(255, 210, 140, 0.55);
+  animation: lampPulse 5s ease-in-out infinite alternate;
+}
+@keyframes lampPulse {
+  0% { opacity: 0.72; }
+  100% { opacity: 1; }
+}
+.pr-skyline {
+  position: absolute;
+  inset: auto 0 0 0;
+  width: 100%;
+  height: 145px;
+}
+.pr-puddles {
+  position: absolute;
+  inset: auto 0 14px 0;
+  height: 36px;
+}
+.pr-ripple {
+  position: absolute;
+  border: 1.5px solid rgba(249, 197, 213, 0.5);
+  border-radius: 50%;
+  width: 44px;
+  height: 12px;
+  animation: puddleRipple 4s ease-out infinite;
+}
+.pr-ripple.p1 { left: 26%; bottom: 8px; }
+.pr-ripple.p2 { left: 52%; bottom: 14px; animation-delay: -1.4s; }
+.pr-ripple.p3 { left: 74%; bottom: 6px; animation-delay: -2.6s; }
+@keyframes puddleRipple {
+  0% { transform: scale(0.35); opacity: 0.85; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+/* Lantern Sky sub-scene */
+.ls-layer {
+  position: absolute;
+  inset: 0;
+}
+.ls-lantern {
+  position: absolute;
+  bottom: -30px;
+  border-radius: 6px 6px 4px 4px;
+  background: linear-gradient(180deg, #ffe7b5 0%, #ff935e 100%);
+  animation: lanternFloat linear infinite;
+}
+.ls-layer.far .ls-lantern {
+  width: 11px; height: 15px; opacity: 0.4; box-shadow: 0 0 12px rgba(255, 190, 120, 0.4);
+  animation-duration: 46s;
+}
+.ls-layer.mid .ls-lantern {
+  width: 18px; height: 24px; opacity: 0.65; box-shadow: 0 0 20px rgba(255, 175, 100, 0.5);
+  animation-duration: 32s;
+}
+.ls-layer.near .ls-lantern {
+  width: 28px; height: 36px; opacity: 0.82; box-shadow: 0 0 32px rgba(255, 170, 90, 0.65);
+  animation-duration: 24s;
+}
+.ls-lantern.f1 { left: 10%; animation-delay: -5s; }
+.ls-lantern.f2 { left: 28%; animation-delay: -19s; }
+.ls-lantern.f3 { left: 46%; animation-delay: -31s; }
+.ls-lantern.f4 { left: 64%; animation-delay: -12s; }
+.ls-lantern.f5 { left: 79%; animation-delay: -26s; }
+.ls-lantern.f6 { left: 92%; animation-delay: -39s; }
+.ls-lantern.m1 { left: 16%; animation-delay: -2s; }
+.ls-lantern.m2 { left: 34%; animation-delay: -11s; }
+.ls-lantern.m3 { left: 52%; animation-delay: -21s; }
+.ls-lantern.m4 { left: 68%; animation-delay: -7s; }
+.ls-lantern.m5 { left: 82%; animation-delay: -17s; }
+.ls-lantern.m6 { left: 90%; animation-delay: -28s; }
+.ls-lantern.n1 { left: 12%; animation-delay: -4s; }
+.ls-lantern.n2 { left: 41%; animation-delay: -15s; }
+.ls-lantern.n3 { left: 71%; animation-delay: -9s; }
+.ls-lantern.n4 { left: 87%; animation-delay: -20s; }
+
+/* Beach Bonfire sub-scene */
+.bf-moon {
+  position: absolute;
+  top: 10%;
+  left: 16%;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff3dc, #f6d5c4 70%, transparent 100%);
+  box-shadow: 0 0 42px rgba(255, 224, 190, 0.35);
+}
+.bf-wave {
+  position: absolute;
+  inset: auto -10% 76px -10%;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(110, 62, 112, 0.35);
+  animation: bfWaveRoll 9s ease-in-out infinite alternate;
+}
+.bf-wave.w2 {
+  bottom: 58px;
+  background: rgba(182, 82, 128, 0.28);
+  animation-duration: 12s;
+  animation-delay: -4s;
+}
+@keyframes bfWaveRoll {
+  0% { transform: translateX(-18px) scaleY(1); }
+  100% { transform: translateX(18px) scaleY(1.22); }
+}
+.bf-shore {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 72px;
+  background: linear-gradient(180deg, #3c1f35, #1f0f1e);
+}
+.bf-fire-wrap {
+  position: absolute;
+  bottom: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 90px;
+  height: 92px;
+}
+.bf-glow {
+  position: absolute;
+  inset: -40px -60px -20px -60px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 145, 70, 0.42), transparent 68%);
+  animation: bfFlicker 2.4s ease-in-out infinite alternate;
+}
+.bf-flame {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  border-radius: 50% 50% 35% 35%;
+  transform: translateX(-50%);
+  transform-origin: bottom center;
+  animation: bfFlame 1.8s ease-in-out infinite alternate;
+}
+.bf-flame.f1 { width: 42px; height: 62px; background: #ff5722; }
+.bf-flame.f2 { width: 28px; height: 48px; background: #ffa000; animation-delay: -0.4s; }
+.bf-flame.f3 { width: 16px; height: 30px; background: #fff176; animation-delay: -0.8s; }
+.bf-logs {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 68px;
+  height: 14px;
+  background: #2b1414;
+  border-radius: 6px;
+}
+.bf-spark {
+  position: absolute;
+  bottom: 54px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffd54f;
+  animation: bfSparkRise 4.2s ease-out infinite;
+}
+.bf-spark.s1 { left: 32%; }
+.bf-spark.s2 { left: 52%; animation-delay: -1.2s; }
+.bf-spark.s3 { left: 66%; animation-delay: -2.4s; }
+.bf-spark.s4 { left: 42%; animation-delay: -3.2s; }
+@keyframes bfFlicker {
+  0% { opacity: 0.72; transform: scale(0.95); }
+  100% { opacity: 1; transform: scale(1.06); }
+}
+@keyframes bfFlame {
+  0% { transform: translateX(-50%) scaleY(0.92) rotate(-2deg); }
+  100% { transform: translateX(-50%) scaleY(1.08) rotate(2deg); }
+}
+@keyframes bfSparkRise {
+  0% { opacity: 0.9; transform: translateY(0) translateX(0); }
+  100% { opacity: 0; transform: translateY(-96px) translateX(18px); }
+}
+
+/* ---------- 9. Phonk Drifting Car (moving road, wheels, smoke, flicker) ---------- */
+.phonk-road {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 32px;
+  background: #100808;
+  border-top: 2px solid rgba(225, 6, 0, 0.45);
+  overflow: hidden;
+}
+.phonk-road-lines {
+  position: absolute;
+  top: 13px;
+  left: 0;
+  width: 200%;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.35) 0 42px, transparent 42px 96px);
+  animation: phonkRoadMove 1.2s linear infinite;
+}
+@keyframes phonkRoadMove {
+  from { transform: translateX(0); }
+  to { transform: translateX(-96px); }
+}
+
+.phonk-car-wrap {
+  position: relative;
+  width: 340px;
+  max-width: 62vw;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+.phonk-car-side {
+  width: 100%;
+  height: auto;
+  animation: phonkChassisBounce 1.1s ease-in-out infinite alternate;
+  filter: drop-shadow(0 -4px 20px rgba(225, 6, 0, 0.42));
+}
+@keyframes phonkChassisBounce {
+  from { transform: translateY(0); }
+  to { transform: translateY(-2.5px); }
+}
+.phonk-wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: phonkWheelSpin 0.7s linear infinite;
+}
+@keyframes phonkWheelSpin {
+  to { transform: rotate(360deg); }
+}
+.phonk-smoke-trail {
+  position: absolute;
+  left: -24px;
+  bottom: 10px;
+  width: 90px;
+  height: 50px;
+  pointer-events: none;
+}
+.phonk-smoke-trail .smk {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(200, 175, 175, 0.25);
+  animation: phonkSmoke 2.2s ease-out infinite;
+}
+.phonk-smoke-trail .k2 { animation-delay: -0.55s; width: 34px; height: 34px; }
+.phonk-smoke-trail .k3 { animation-delay: -1.1s; }
+.phonk-smoke-trail .k4 { animation-delay: -1.65s; width: 22px; height: 22px; }
+@keyframes phonkSmoke {
+  0% { opacity: 0.55; transform: translate(0, 0) scale(0.7); }
+  100% { opacity: 0; transform: translate(-72px, -32px) scale(2); }
+}
+
+/* ---------- 10. Hip-Hop Turntables & Graffiti Spray ---------- */
+.hh-graffiti {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 18% 72%, rgba(236, 46, 122, 0.16), transparent 36%),
+    radial-gradient(ellipse at 82% 28%, rgba(255, 171, 0, 0.14), transparent 36%);
+  animation: hhSpray 8s ease-in-out infinite alternate;
+}
+@keyframes hhSpray {
+  0% { opacity: 0.55; transform: scale(0.98); }
+  100% { opacity: 1; transform: scale(1.03); }
+}
+.hh-stage {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-end;
+  gap: 24px;
+}
+.hh-stage .hh-boombox {
+  position: static;
+  transform: none;
+}
+.hh-turntable {
+  width: 82px;
+  height: 82px;
+  border-radius: 10px;
+  background: #1a1a1f;
+  border: 2px solid #ffab00;
+  display: grid;
+  place-items: center;
+  box-shadow: 4px 4px 0 #ec2e7a;
+}
+.hh-platter {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #ffab00 0 18%, #101013 20% 24%, #252529 25% 100%);
+  border: 2px dashed rgba(255, 171, 0, 0.5);
+  animation: vinylSpin 8s linear infinite;
+}
+@media (max-width: 720px) {
+  .hh-turntable { display: none; }
+}
+
+/* ---------- 11. Lo-fi Rain, Blinking Windows, Cat Tail & Chai Steam ---------- */
+.lofi-rain {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(180deg, rgba(255, 224, 192, 0.25), transparent 80%);
+  background-size: 1px 32px;
+  -webkit-mask-image: repeating-linear-gradient(90deg, transparent 0 58px, #000 58px 60px);
+  mask-image: repeating-linear-gradient(90deg, transparent 0 58px, #000 58px 60px);
+  opacity: 0.25;
+  animation: parisRainFall 4.2s linear infinite;
+}
+.lofi-city span {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+}
+.lofi-city span i {
+  width: 10px;
+  height: 12px;
+  background: #ffd6a0;
+  opacity: 0.65;
+  display: block;
+  animation: lofiWinBlink 7s steps(2, end) infinite;
+}
+.lofi-city .b2 i,
+.lofi-city .b5 i { animation-delay: -2.4s; }
+.lofi-city .b4 i,
+.lofi-city .b7 i { animation-delay: -4.1s; }
+@keyframes lofiWinBlink {
+  0%, 72% { opacity: 0.72; }
+  74%, 84% { opacity: 0.14; }
+  100% { opacity: 0.72; }
+}
+
+.lofi-tail {
+  position: absolute;
+  right: -12px;
+  bottom: 4px;
+  width: 24px;
+  height: 8px;
+  border-radius: 999px;
+  background: #141021;
+  transform-origin: left center;
+  animation: catTailSway 4.8s ease-in-out infinite alternate;
+}
+@keyframes catTailSway {
+  0% { transform: rotate(-18deg); }
+  100% { transform: rotate(22deg); }
+}
+
+.lofi-chai {
+  position: absolute;
+  bottom: 46px;
+  left: 34%;
+  width: 26px;
+  height: 22px;
+  background: #f5e6d8;
+  border-radius: 2px 2px 8px 8px;
+}
+.chai-steam {
+  position: absolute;
+  bottom: 24px;
+  width: 4px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(255, 240, 224, 0.45);
+  animation: chaiRise 3.6s ease-out infinite;
+}
+.chai-steam.s1 { left: 5px; }
+.chai-steam.s2 { left: 12px; animation-delay: -1.2s; }
+.chai-steam.s3 { left: 19px; animation-delay: -2.4s; }
+@keyframes chaiRise {
+  0% { opacity: 0; transform: translateY(0) scaleY(0.8); }
+  30% { opacity: 0.65; }
+  100% { opacity: 0; transform: translateY(-28px) scaleY(1.3); }
+}
+
+/* ---------- 12. Chill rolling ocean waves ---------- */
+.chill-wave {
+  position: absolute;
+  inset: auto -8% 72px -8%;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(180, 240, 224, 0.16);
+  animation: bfWaveRoll 11s ease-in-out infinite alternate;
+}
+.chill-wave.w2 {
+  bottom: 58px;
+  background: rgba(23, 68, 89, 0.45);
+  animation-duration: 14s;
+  animation-delay: -5s;
+}

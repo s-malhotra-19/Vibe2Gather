@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   ArrowLeft,
+  Clock,
   Headphones,
   ListMusic,
   ListPlus,
@@ -10,11 +11,13 @@ import {
   Search,
   Sparkles
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChatPanel } from '../components/ChatPanel.jsx';
 import { GenreRecommendationsPanel } from '../components/GenreRecommendationsPanel.jsx';
 import { Header } from '../components/Header.jsx';
+import { HistoryPanel } from '../components/HistoryPanel.jsx';
+import { LockScreenOverlay } from '../components/LockScreenOverlay.jsx';
 import { ParticipantsPanel } from '../components/ParticipantsPanel.jsx';
 import { PlaybackControls } from '../components/PlaybackControls.jsx';
 import { PlaylistImportPanel } from '../components/PlaylistImportPanel.jsx';
@@ -24,6 +27,7 @@ import { ThemeScene } from '../components/ThemeScene.jsx';
 import { ToastStack } from '../components/Toast.jsx';
 import { YouTubePlayerStage } from '../components/YouTubePlayerStage.jsx';
 import { getGenreMeta } from '../constants/genres.js';
+import { useBeatSync } from '../hooks/useBeatSync.js';
 import { useRoom } from '../hooks/useRoom.js';
 import { useYouTubePlayer } from '../hooks/useYouTubePlayer.js';
 import { api } from '../services/api.js';
@@ -33,6 +37,13 @@ import {
   loadSavedDisplayName,
   saveRoomSession
 } from '../services/storage.js';
+
+const ROMANTIC_SCENES = [
+  { id: 'rose-moon', label: 'Rose Moon' },
+  { id: 'paris-rain', label: 'Paris Rain' },
+  { id: 'lantern-sky', label: 'Lantern Sky' },
+  { id: 'beach-bonfire', label: 'Beach Bonfire' }
+];
 
 function copyText(text) {
   if (navigator.clipboard?.writeText) {
@@ -107,6 +118,11 @@ export function RoomPage() {
       .lookupRoom(inviteToken)
       .then(async (info) => {
         if (cancelled) return;
+        if (info.isKicked) {
+          setLookupError('You were removed from this room by the host and cannot rejoin.');
+          setLookupLoading(false);
+          return;
+        }
         if (info.canResume && info.resumeName) {
           try {
             const resumed = await api.joinRoom(info.inviteToken, info.resumeName);
@@ -284,6 +300,26 @@ function ActiveRoomView({
   onSessionInvalid,
   onLeft
 }) {
+  const shellRef = useRef(null);
+  const scrollByPaneRef = useRef({ player: 0, chat: 0 });
+  const prevMsgCountRef = useRef(0);
+
+  const [pocketLocked, setPocketLocked] = useState(false);
+  const [unreadChat, setUnreadChat] = useState(0);
+  const [reducedMotion, setReducedMotion] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e) => setReducedMotion(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   const {
     connectionStatus,
     rttMs,
@@ -292,6 +328,7 @@ function ActiveRoomView({
     you,
     participants,
     queue,
+    history,
     playback,
     messages,
     reactions,
@@ -311,7 +348,14 @@ function ActiveRoomView({
   });
 
   const isHost = (you?.role || session.role) === 'host';
+  const perms = you?.permissions || {};
+  const canPlayback = isHost || Boolean(perms.playback);
+  const canSkip = isHost || Boolean(perms.skip);
+  const canAdd = isHost || Boolean(perms.add);
+  const canManageQueue = isHost || Boolean(perms.manageQueue);
+
   const activeGenre = room?.genre || 'chill';
+  const sceneVariant = room?.sceneVariant || 'rose-moon';
 
   const player = useYouTubePlayer({
     playback,
@@ -321,7 +365,52 @@ function ActiveRoomView({
     onPlayerStateReport: reportPlayerState
   });
 
-  // Load initial recommendations once when host opens the Genres tab
+  // Drive beat-synced CSS variable (--beat-pulse) strictly from BPM + playback time
+  const { animationsPaused } = useBeatSync({
+    targetRef: shellRef,
+    playback,
+    serverOffsetMs,
+    pausedByUser: pocketLocked,
+    reducedMotion
+  });
+
+  // Track unread chat messages while user is on the Music tab on mobile
+  useEffect(() => {
+    const count = messages.length;
+    if (prevMsgCountRef.current === 0) {
+      prevMsgCountRef.current = count;
+      return;
+    }
+    if (count > prevMsgCountRef.current && mobilePane === 'player') {
+      const added = messages.slice(prevMsgCountRef.current).filter((m) => m.type === 'user').length;
+      if (added > 0) {
+        setUnreadChat((prev) => prev + added);
+      }
+    }
+    prevMsgCountRef.current = count;
+  }, [messages, mobilePane]);
+
+  // Preserve scroll position when switching between Music and Chat panes on mobile
+  const handleSwitchMobilePane = (nextPane) => {
+    if (nextPane === mobilePane) return;
+    scrollByPaneRef.current[mobilePane] = window.scrollY || 0;
+    setMobilePane(nextPane);
+    if (nextPane === 'chat') {
+      setUnreadChat(0);
+    }
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: scrollByPaneRef.current[nextPane] || 0, behavior: 'auto' });
+    });
+  };
+
+  // Redirect away from Search/Import if host revokes 'add' permission live
+  useEffect(() => {
+    if (!canAdd && (activeTab === 'search' || activeTab === 'import')) {
+      setActiveTab('queue');
+    }
+  }, [canAdd, activeTab, setActiveTab]);
+
+  // Load initial recommendations once when host opens Genres tab
   useEffect(() => {
     if (
       isHost &&
@@ -361,13 +450,8 @@ function ActiveRoomView({
     onLeft();
   };
 
-  const handleAddTrack = async (track, playNow = false) => {
-    return actions.addTrack(track, playNow);
-  };
-
-  const handleAddBatch = async (tracks, playNow = false) => {
-    return actions.addTracksBatch(tracks, playNow);
-  };
+  const handleAddTrack = async (track, playNow = false) => actions.addTrack(track, playNow);
+  const handleAddBatch = async (tracks, playNow = false) => actions.addTracksBatch(tracks, playNow);
 
   const handleResync = async () => {
     await resyncClock();
@@ -383,9 +467,15 @@ function ActiveRoomView({
   };
 
   return (
-    <div className="room-shell" data-genre={activeGenre}>
-      {/* Alive, slow theme background scene (includes exclusive bottom clouds for Romantic) */}
-      <ThemeScene genre={activeGenre} />
+    <div
+      ref={shellRef}
+      className="room-shell"
+      data-genre={activeGenre}
+      data-scene={sceneVariant}
+      data-anim-paused={animationsPaused ? 'true' : 'false'}
+    >
+      {/* Alive theme scene behind all panels (paused when song paused, hidden, locked, or reduced motion) */}
+      <ThemeScene genre={activeGenre} sceneVariant={sceneVariant} paused={animationsPaused} />
 
       <Header
         room={room}
@@ -396,26 +486,56 @@ function ActiveRoomView({
         onLeave={handleLeave}
       />
 
-      <div className="mobile-pane-switcher">
+      {/* Romantic sub-scene pills (Rose Moon / Paris Rain / Lantern Sky / Beach Bonfire) */}
+      {activeGenre === 'romantic' && (
+        <div className="scene-pill-bar" role="group" aria-label="Romantic scene">
+          {ROMANTIC_SCENES.map((sc) => {
+            const active = sc.id === sceneVariant;
+            return (
+              <button
+                key={sc.id}
+                type="button"
+                className={`scene-pill-btn ${active ? 'active' : ''}`}
+                disabled={!isHost && !active}
+                title={isHost ? `Switch scene to ${sc.label}` : `${sc.label} (host controls scene)`}
+                onClick={() => isHost && actions.changeScene(sc.id)}
+              >
+                {sc.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Always-visible persistent sticky mobile Music / Chat tab bar */}
+      <nav className="mobile-pane-switcher" aria-label="Mobile view switcher">
         <button
           type="button"
-          className={`tab-btn ${mobilePane === 'player' ? 'active' : ''}`}
-          onClick={() => setMobilePane('player')}
-          style={{ flex: 1, justifyContent: 'center' }}
+          className={`mobile-tab-btn ${mobilePane === 'player' ? 'active' : ''}`}
+          aria-pressed={mobilePane === 'player'}
+          onClick={() => handleSwitchMobilePane('player')}
         >
-          <ListMusic size={15} /> Player &amp; Queue
+          <ListMusic size={16} />
+          <span>Music</span>
         </button>
         <button
           type="button"
-          className={`tab-btn ${mobilePane === 'chat' ? 'active' : ''}`}
-          onClick={() => setMobilePane('chat')}
-          style={{ flex: 1, justifyContent: 'center' }}
+          className={`mobile-tab-btn ${mobilePane === 'chat' ? 'active' : ''}`}
+          aria-pressed={mobilePane === 'chat'}
+          onClick={() => handleSwitchMobilePane('chat')}
         >
-          <MessageSquare size={15} /> Chat ({participants.length})
+          <MessageSquare size={16} />
+          <span>Chat</span>
+          {unreadChat > 0 && (
+            <span className="unread-badge" aria-label={`${unreadChat} unread messages`}>
+              {unreadChat > 9 ? '9+' : unreadChat}
+            </span>
+          )}
         </button>
-      </div>
+      </nav>
 
       <main className="room-main">
+        {/* Keep mounted via CSS class so the YouTube player never stops on tab switch */}
         <div className={`stage-col ${mobilePane === 'chat' ? 'mobile-hidden' : ''}`}>
           <section className="player-card">
             <YouTubePlayerStage
@@ -432,6 +552,8 @@ function ActiveRoomView({
               playback={playback}
               localTimeSec={player.localTimeSec}
               isHost={isHost}
+              canPlayback={canPlayback}
+              canSkip={canSkip}
               queueCount={queue.length}
               volume={player.volume}
               muted={player.muted}
@@ -443,109 +565,135 @@ function ActiveRoomView({
               onVolumeChange={player.setVolume}
               onToggleMute={player.toggleMute}
               onResync={handleResync}
+              onOpenLock={() => setPocketLocked(true)}
+              onSetTempo={actions.setTempo}
             />
           </section>
 
           <div className="queue-shell">
-            {activeGenre === 'romantic' && (
+            {activeGenre === 'romantic' && sceneVariant === 'rose-moon' && (
               <div
-                className={`romantic-vinyl hide-sm ${playback?.status === 'playing' ? '' : 'paused'}`}
+                className={`romantic-vinyl hide-sm ${animationsPaused ? 'paused' : ''}`}
                 aria-hidden="true"
               />
             )}
             <section className="card queue-card" style={{ flex: 1, minWidth: 0 }}>
-            <div className="tabs-bar" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'queue'}
-                className={`tab-btn ${activeTab === 'queue' ? 'active' : ''}`}
-                onClick={() => setActiveTab('queue')}
-              >
-                <ListMusic size={15} />
-                Queue
-                <span className="tab-count">{queue.length}</span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'search'}
-                className={`tab-btn ${activeTab === 'search' ? 'active' : ''}`}
-                onClick={() => setActiveTab('search')}
-              >
-                <Search size={15} /> Search
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'import'}
-                className={`tab-btn ${activeTab === 'import' ? 'active' : ''}`}
-                onClick={() => setActiveTab('import')}
-              >
-                <ListPlus size={15} /> Import Playlist
-              </button>
-
-              {isHost && (
+              <div className="tabs-bar" role="tablist">
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={activeTab === 'genres'}
-                  className={`tab-btn ${activeTab === 'genres' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('genres')}
+                  aria-selected={activeTab === 'queue'}
+                  className={`tab-btn ${activeTab === 'queue' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('queue')}
                 >
-                  <Sparkles size={15} /> Genres &amp; Picks
+                  <ListMusic size={15} />
+                  Queue
+                  <span className="tab-count">{queue.length}</span>
                 </button>
-              )}
-            </div>
 
-            <div className="tab-body">
-              {activeTab === 'queue' && (
-                <QueuePanel
-                  genre={activeGenre}
-                  queue={queue}
-                  currentQueueItemId={playback?.currentQueueItemId}
-                  isHost={isHost}
-                  onPlayItem={(id) => actions.play(id)}
-                  onRemoveItem={(id) => actions.removeTrack(id)}
-                  onReorder={(ids) => actions.reorderQueue(ids)}
-                  onClear={() => actions.clearQueue()}
-                />
-              )}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'history'}
+                  className={`tab-btn ${activeTab === 'history' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('history')}
+                >
+                  <Clock size={15} />
+                  Last Played
+                </button>
 
-              {activeTab === 'search' && (
-                <SearchPanel
-                  inviteToken={inviteToken}
-                  participantToken={session.participantToken}
-                  youtubeConfigured={youtubeConfigured}
-                  onAddTrack={handleAddTrack}
-                />
-              )}
+                {canAdd && (
+                  <>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === 'search'}
+                      className={`tab-btn ${activeTab === 'search' ? 'active' : ''}`}
+                      onClick={() => setActiveTab('search')}
+                    >
+                      <Search size={15} /> Search
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === 'import'}
+                      className={`tab-btn ${activeTab === 'import' ? 'active' : ''}`}
+                      onClick={() => setActiveTab('import')}
+                    >
+                      <ListPlus size={15} /> Import
+                    </button>
+                  </>
+                )}
 
-              {activeTab === 'import' && (
-                <PlaylistImportPanel
-                  inviteToken={inviteToken}
-                  participantToken={session.participantToken}
-                  youtubeConfigured={youtubeConfigured}
-                  onAddBatch={handleAddBatch}
-                />
-              )}
+                {isHost && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'genres'}
+                    className={`tab-btn ${activeTab === 'genres' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('genres')}
+                  >
+                    <Sparkles size={15} /> Themes
+                  </button>
+                )}
+              </div>
 
-              {isHost && activeTab === 'genres' && (
-                <GenreRecommendationsPanel
-                  activeGenre={activeGenre}
-                  youtubeConfigured={youtubeConfigured}
-                  recommendations={recommendations}
-                  recsLoading={recsLoading}
-                  recsError={recsError}
-                  onSelectGenre={handleSelectGenre}
-                  onRefreshRecs={() => fetchRecommendations(activeGenre, true)}
-                  onAddTrack={handleAddTrack}
-                />
-              )}
-            </div>
-          </section>
+              <div className="tab-body tab-body-enter" key={activeTab}>
+                {activeTab === 'queue' && (
+                  <QueuePanel
+                    genre={activeGenre}
+                    queue={queue}
+                    currentQueueItemId={playback?.currentQueueItemId}
+                    isHost={isHost}
+                    canPlayback={canPlayback}
+                    canManageQueue={canManageQueue}
+                    onPlayItem={(id) => actions.play(id)}
+                    onRemoveItem={(id) => actions.removeTrack(id)}
+                    onReorder={(ids) => actions.reorderQueue(ids)}
+                    onClear={() => actions.clearQueue()}
+                  />
+                )}
+
+                {activeTab === 'history' && (
+                  <HistoryPanel
+                    history={history}
+                    canAdd={canAdd}
+                    onPlayAgain={(track) => handleAddTrack(track, false)}
+                  />
+                )}
+
+                {canAdd && activeTab === 'search' && (
+                  <SearchPanel
+                    inviteToken={inviteToken}
+                    participantToken={session.participantToken}
+                    youtubeConfigured={youtubeConfigured}
+                    onAddTrack={handleAddTrack}
+                  />
+                )}
+
+                {canAdd && activeTab === 'import' && (
+                  <PlaylistImportPanel
+                    inviteToken={inviteToken}
+                    participantToken={session.participantToken}
+                    youtubeConfigured={youtubeConfigured}
+                    onAddBatch={handleAddBatch}
+                  />
+                )}
+
+                {isHost && activeTab === 'genres' && (
+                  <GenreRecommendationsPanel
+                    activeGenre={activeGenre}
+                    youtubeConfigured={youtubeConfigured}
+                    recommendations={recommendations}
+                    recsLoading={recsLoading}
+                    recsError={recsError}
+                    onSelectGenre={handleSelectGenre}
+                    onRefreshRecs={() => fetchRecommendations(activeGenre, true)}
+                    onAddTrack={handleAddTrack}
+                  />
+                )}
+              </div>
+            </section>
           </div>
         </div>
 
@@ -554,6 +702,9 @@ function ActiveRoomView({
             participants={participants}
             maxParticipants={room?.maxParticipants || 5}
             youId={you?.id || session.participantId}
+            isHost={isHost}
+            onTogglePermission={actions.updatePermissions}
+            onKickParticipant={actions.kickParticipant}
           />
           <ChatPanel
             genre={activeGenre}
@@ -565,6 +716,16 @@ function ActiveRoomView({
           />
         </aside>
       </main>
+
+      {/* Dedicated mobile scene strip so the animated background is always visible on phones */}
+      <div className="mobile-scene-spacer" aria-hidden="true" />
+
+      {/* Full-screen OLED Pocket Mode Lock Screen */}
+      <LockScreenOverlay
+        active={pocketLocked}
+        songTitle={playback?.title || ''}
+        onUnlock={() => setPocketLocked(false)}
+      />
 
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>

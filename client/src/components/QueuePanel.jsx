@@ -6,6 +6,8 @@ export function QueuePanel({
   queue,
   currentQueueItemId,
   isHost,
+  canPlayback,
+  canManageQueue,
   onPlayItem,
   onRemoveItem,
   onReorder,
@@ -53,9 +55,9 @@ export function QueuePanel({
       {queue.length === 0 ? (
         <div className="empty-state">
           <ListMusic size={28} style={{ opacity: 0.45, marginBottom: 8 }} />
-          <div>The shared queue is empty.</div>
+          <div>The queue is empty.</div>
           <div style={{ marginTop: 4, fontSize: '0.8rem' }}>
-            Anyone in the room can add songs using Search or Import Playlist.
+            Finished and skipped songs move to Last Played automatically.
           </div>
         </div>
       ) : (
@@ -65,7 +67,7 @@ export function QueuePanel({
             return (
               <div
                 key={item.id}
-                className={`track-row ${isCurrent ? 'active' : ''}`}
+                className={`track-row queue-item-enter ${isCurrent ? 'active' : ''}`}
                 aria-current={isCurrent ? 'true' : undefined}
               >
                 <span className="track-index">
@@ -83,46 +85,54 @@ export function QueuePanel({
                   </div>
                 </div>
 
-                <div className="track-actions">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-icon"
-                    onClick={() => onPlayItem(item.id)}
-                    title="Play now"
-                    aria-label={`Play ${item.title}`}
-                  >
-                    <Play size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-icon"
-                    onClick={() => moveItem(idx, -1)}
-                    disabled={idx === 0}
-                    title="Move up"
-                    aria-label="Move up"
-                  >
-                    <ArrowUp size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-icon"
-                    onClick={() => moveItem(idx, 1)}
-                    disabled={idx === queue.length - 1}
-                    title="Move down"
-                    aria-label="Move down"
-                  >
-                    <ArrowDown size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-icon"
-                    onClick={() => onRemoveItem(item.id)}
-                    title="Remove from queue"
-                    aria-label={`Remove ${item.title}`}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
+                {(canPlayback || canManageQueue) && (
+                  <div className="track-actions">
+                    {canPlayback && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon"
+                        onClick={() => onPlayItem(item.id)}
+                        title="Play now"
+                        aria-label={`Play ${item.title}`}
+                      >
+                        <Play size={15} />
+                      </button>
+                    )}
+                    {canManageQueue && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon"
+                          onClick={() => moveItem(idx, -1)}
+                          disabled={idx === 0}
+                          title="Move up"
+                          aria-label="Move up"
+                        >
+                          <ArrowUp size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon"
+                          onClick={() => moveItem(idx, 1)}
+                          disabled={idx === queue.length - 1}
+                          title="Move down"
+                          aria-label="Move down"
+                        >
+                          <ArrowDown size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon"
+                          onClick={() => onRemoveItem(item.id)}
+                          title="Remove from queue"
+                          aria-label={`Remove ${item.title}`}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}

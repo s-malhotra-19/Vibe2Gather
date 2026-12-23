@@ -44,9 +44,12 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
   const checkReactionLimit = createSocketRateLimiter({ windowMs: 4 * 1000, max: 8 });
 
   // Forward server-side auto-advance events to the room
-  roomService.setAutoAdvanceHandler((inviteToken, { playback, queue }) => {
+  roomService.setAutoAdvanceHandler((inviteToken, { playback, queue, history }) => {
     io.to(inviteToken).emit('playback-update', { playback });
     io.to(inviteToken).emit('queue-updated', { queue });
+    if (history) {
+      io.to(inviteToken).emit('history-updated', { history });
+    }
   });
 
   // Forward 2-minute disconnect expiry events so everyone's member list updates live
@@ -101,6 +104,12 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
     async function ensureHost() {
       const auth = await ensureJoined();
       roomService.requireHost(auth.participant);
+      return auth;
+    }
+
+    async function ensurePerm(permissionKey) {
+      const auth = await ensureJoined();
+      roomService.requirePermission(auth.participant, permissionKey);
       return auth;
     }
 
@@ -167,10 +176,10 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
       }
     });
 
-    // ========== SHARED PLAYBACK EVENTS (ALL ROOM MEMBERS) ==========
+    // ========== PERMISSION-ENFORCED PLAYBACK EVENTS ==========
     socket.on('play-song', async (payload = {}, ack) => {
       try {
-        const { room, participant } = await ensureJoined();
+        const { room, participant } = await ensurePerm('playback');
         if (!checkControlLimit(session.participantId)) {
           throw new AppError(429, 'RATE_LIMITED', 'Too many playback commands.');
         }
@@ -201,7 +210,7 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
 
     socket.on('pause-song', async (payload = {}, ack) => {
       try {
-        const { room, participant } = await ensureJoined();
+        const { room, participant } = await ensurePerm('playback');
         if (!checkControlLimit(session.participantId)) {
           throw new AppError(429, 'RATE_LIMITED', 'Too many playback commands.');
         }
@@ -229,7 +238,7 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
 
     socket.on('seek-song', async (payload = {}, ack) => {
       try {
-        const { room, participant } = await ensureJoined();
+        const { room, participant } = await ensurePerm('playback');
         if (!checkControlLimit(session.participantId)) {
           throw new AppError(429, 'RATE_LIMITED', 'Too many playback commands.');
         }
@@ -248,11 +257,14 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
 
     socket.on('next-song', async (_payload = {}, ack) => {
       try {
-        const { room, participant } = await ensureJoined();
+        const { room, participant } = await ensurePerm('skip');
         const result = await roomService.advanceToNextSong(room.id);
         if (result) {
           io.to(room.inviteToken).emit('playback-update', { playback: result.playback });
           io.to(room.inviteToken).emit('queue-updated', { queue: result.queue });
+          if (result.history) {
+            io.to(room.inviteToken).emit('history-updated', { history: result.history });
+          }
           emitNotice(io, room.inviteToken, {
             kind: 'skip',
             actorName: participant.displayName,
@@ -267,13 +279,13 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
 
     socket.on('prev-song', async (_payload = {}, ack) => {
       try {
-        const { room, participant } = await ensureJoined();
+        const { room, participant } = await ensurePerm('skip');
         const playback = await roomService.playPreviousSong(room);
         io.to(room.inviteToken).emit('playback-update', { playback });
         emitNotice(io, room.inviteToken, {
           kind: 'skip',
           actorName: participant.displayName,
-          text: `${participant.displayName} went back`
+          text: `${participant.displayName} restarted track`
         });
         replyAck(ack, { ok: true, playback });
       } catch (err) {
@@ -294,6 +306,9 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
         if (result) {
           io.to(room.inviteToken).emit('playback-update', { playback: result.playback });
           io.to(room.inviteToken).emit('queue-updated', { queue: result.queue });
+          if (result.history) {
+            io.to(room.inviteToken).emit('history-updated', { history: result.history });
+          }
         }
         replyAck(ack, { ok: true, playback: result?.playback || null });
       } catch (err) {
@@ -301,10 +316,10 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
       }
     });
 
-    // ========== SHARED QUEUE EVENTS (ALL MEMBERS CAN ADD, REMOVE, REORDER, UNDO) ==========
+    // ========== PERMISSION-ENFORCED QUEUE EVENTS ==========
     socket.on('queue-add', async (payload = {}, ack) => {
       try {
-        const { room, participant } = await ensureJoined();
+        const { room, participant } = await ensurePerm('add');
         const result = await roomService.addTracksToQueue(
           room,
           participant.displayName,
@@ -332,7 +347,7 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
 
     socket.on('queue-add-batch', async (payload = {}, ack) => {
       try {
-        const { room, participant } = await ensureJoined();
+        const { room, participant } = await ensurePerm('add');
         const result = await roomService.addTracksToQueue(
           room,
           participant.displayName,
@@ -360,7 +375,7 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
 
     socket.on('queue-remove', async (payload = {}, ack) => {
       try {
-        const { room, participant } = await ensureJoined();
+        const { room, participant } = await ensurePerm('manageQueue');
         const result = await roomService.removeTrackFromQueue(
           room,
           payload.queueItemId,
@@ -386,7 +401,7 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
 
     socket.on('queue-undo-remove', async (payload = {}, ack) => {
       try {
-        const { room, participant } = await ensureJoined();
+        const { room, participant } = await ensurePerm('manageQueue');
         const result = await roomService.undoRemoveTrack(room, String(payload.undoToken || ''));
         io.to(room.inviteToken).emit('queue-updated', { queue: result.queue });
         if (result.playback) {
@@ -405,10 +420,94 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
 
     socket.on('queue-reorder', async (payload = {}, ack) => {
       try {
-        const { room } = await ensureJoined();
+        const { room } = await ensurePerm('manageQueue');
         const queue = await roomService.reorderQueue(room, payload.orderedIds);
         io.to(room.inviteToken).emit('queue-updated', { queue });
         replyAck(ack, { ok: true, queue });
+      } catch (err) {
+        replyAck(ack, formatError(err));
+      }
+    });
+
+    // ========== HOST-ONLY MODERATION, PERMISSIONS, SCENE & TEMPO ==========
+    socket.on('kick-participant', async (payload = {}, ack) => {
+      try {
+        const { room, participant } = await ensureHost();
+        const result = await roomService.kickParticipant(
+          room,
+          participant,
+          String(payload.participantId || '')
+        );
+        // Disconnect all open tabs for the kicked member immediately
+        for (const sid of result.kickedSocketIds) {
+          const targetSock = io.sockets.sockets.get(sid);
+          if (targetSock) {
+            targetSock.emit('kicked', {
+              message: 'You were removed from this room by the host and cannot rejoin.'
+            });
+            targetSock.leave(room.inviteToken);
+            targetSock.disconnect(true);
+          }
+        }
+        io.to(room.inviteToken).emit('user-left', {
+          participant: result.kicked,
+          participants: result.participants,
+          kicked: true
+        });
+        io.to(room.inviteToken).emit('chat-message', { message: result.systemMessage });
+        emitNotice(io, room.inviteToken, {
+          kind: 'kick',
+          actorName: participant.displayName,
+          text: `${result.kicked.displayName} was removed from the room`
+        });
+        replyAck(ack, { ok: true, participants: result.participants });
+      } catch (err) {
+        replyAck(ack, formatError(err));
+      }
+    });
+
+    socket.on('update-permissions', async (payload = {}, ack) => {
+      try {
+        const { room, participant } = await ensureHost();
+        const updated = await roomService.updateParticipantPermissions(
+          room,
+          participant,
+          String(payload.participantId || ''),
+          payload.permissions || {}
+        );
+        io.to(room.inviteToken).emit('participant-updated', { participant: updated });
+        replyAck(ack, { ok: true, participant: updated });
+      } catch (err) {
+        replyAck(ack, formatError(err));
+      }
+    });
+
+    socket.on('scene-changed', async (payload = {}, ack) => {
+      try {
+        const { room } = await ensureHost();
+        const result = await roomService.changeSceneVariant(room, payload.sceneVariant);
+        io.to(room.inviteToken).emit('scene-changed', result);
+        replyAck(ack, { ok: true, ...result });
+      } catch (err) {
+        replyAck(ack, formatError(err));
+      }
+    });
+
+    socket.on('set-tempo', async (payload = {}, ack) => {
+      try {
+        const { room, participant } = await ensureHost();
+        const playback = await roomService.setSongTempo(
+          room,
+          payload.bpm,
+          payload.beatOffsetMs || 0
+        );
+        io.to(room.inviteToken).emit('playback-update', { playback });
+        emitNotice(io, room.inviteToken, {
+          kind: 'tempo',
+          actorName: participant.displayName,
+          text: `${participant.displayName} set beat tempo to ${Math.round(playback.bpm)} BPM`
+        });
+        replyAck(ack, { ok: true, playback });
       } catch (err) {
         replyAck(ack, formatError(err));
       }

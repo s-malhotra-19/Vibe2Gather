@@ -11,6 +11,7 @@ function mapRoom(row) {
     name: row.name,
     hostParticipantId: row.host_participant_id,
     genre: row.genre,
+    sceneVariant: row.scene_variant || 'rose-moon',
     playbackStatus: row.playback_status,
     currentQueueItemId: row.current_queue_item_id,
     currentVideoId: row.current_video_id,
@@ -18,12 +19,31 @@ function mapRoom(row) {
     currentChannel: row.current_channel,
     currentThumbnail: row.current_thumbnail,
     currentDurationSec: Number(row.current_duration_sec || 0),
+    currentBpm: Number(row.current_bpm || 120),
+    currentBeatOffsetMs: Number(row.current_beat_offset_ms || 0),
     playbackPositionSec: Number(row.playback_position_sec || 0),
     playbackUpdatedAtMs: Number(row.playback_updated_at_ms || 0),
     playbackVersion: Number(row.playback_version || 0),
     createdAtMs: Number(row.created_at_ms || 0),
     lastActivityAtMs: Number(row.last_activity_at_ms || 0)
   };
+}
+
+function parsePermissions(jsonStr, role) {
+  if (role === 'host') {
+    return { playback: true, skip: true, add: true, manageQueue: true };
+  }
+  try {
+    const parsed = JSON.parse(jsonStr || '{}');
+    return {
+      playback: Boolean(parsed.playback),
+      skip: Boolean(parsed.skip),
+      add: Boolean(parsed.add),
+      manageQueue: Boolean(parsed.manageQueue)
+    };
+  } catch {
+    return { playback: false, skip: false, add: false, manageQueue: false };
+  }
 }
 
 function mapParticipant(row) {
@@ -37,11 +57,28 @@ function mapParticipant(row) {
     tokenHash: row.token_hash,
     avatarColor: row.avatar_color,
     connectionState: row.connection_state,
+    isKicked: Boolean(row.is_kicked),
+    permissions: parsePermissions(row.permissions_json, row.role),
     playerState: row.player_state,
     socketId: row.socket_id,
     joinedAtMs: Number(row.joined_at_ms || 0),
     lastSeenAtMs: Number(row.last_seen_at_ms || 0),
     disconnectedAtMs: row.disconnected_at_ms ? Number(row.disconnected_at_ms) : null
+  };
+}
+
+function mapHistoryItem(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    roomId: row.room_id,
+    videoId: row.video_id,
+    title: row.title,
+    channelTitle: row.channel_title,
+    thumbnailUrl: row.thumbnail_url,
+    durationSec: Number(row.duration_sec || 0),
+    addedByName: row.added_by_name,
+    playedAtMs: Number(row.played_at_ms || 0)
   };
 }
 
@@ -178,9 +215,47 @@ export async function createSqliteDb(sqlitePath) {
   `);
 
   // Non-destructive migrations for existing SQLite databases
+  ensureColumn(db, 'rooms', 'scene_variant', "TEXT NOT NULL DEFAULT 'rose-moon'");
+  ensureColumn(db, 'rooms', 'current_bpm', 'REAL NOT NULL DEFAULT 120');
+  ensureColumn(db, 'rooms', 'current_beat_offset_ms', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn(db, 'participants', 'client_id', 'TEXT');
   ensureColumn(db, 'participants', 'disconnected_at_ms', 'INTEGER');
+  ensureColumn(db, 'participants', 'is_kicked', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn(
+    db,
+    'participants',
+    'permissions_json',
+    "TEXT NOT NULL DEFAULT '{\"playback\":false,\"skip\":false,\"add\":false,\"manageQueue\":false}'"
+  );
   db.exec('CREATE INDEX IF NOT EXISTS idx_participants_room_client ON participants(room_id, client_id);');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS kicked_clients (
+      room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+      client_id TEXT NOT NULL,
+      kicked_at_ms INTEGER NOT NULL,
+      PRIMARY KEY (room_id, client_id)
+    );
+    CREATE TABLE IF NOT EXISTS played_history (
+      id TEXT PRIMARY KEY,
+      room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+      video_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      channel_title TEXT NOT NULL,
+      thumbnail_url TEXT NOT NULL,
+      duration_sec INTEGER NOT NULL DEFAULT 0,
+      added_by_name TEXT NOT NULL,
+      played_at_ms INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_history_room_time ON played_history(room_id, played_at_ms DESC);
+    CREATE TABLE IF NOT EXISTS song_tempos (
+      room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+      video_id TEXT NOT NULL,
+      bpm REAL NOT NULL DEFAULT 120,
+      beat_offset_ms INTEGER NOT NULL DEFAULT 0,
+      updated_at_ms INTEGER NOT NULL,
+      PRIMARY KEY (room_id, video_id)
+    );
+  `);
   // Migrate removed 'edm' genre to 'phonk'
   db.exec("UPDATE rooms SET genre = 'phonk' WHERE genre = 'edm';");
   db.exec("UPDATE chat_messages SET genre_at_send = 'phonk' WHERE genre_at_send = 'edm';");
@@ -240,6 +315,7 @@ export async function createSqliteDb(sqlitePath) {
       const columnMap = {
         hostParticipantId: 'host_participant_id',
         genre: 'genre',
+        sceneVariant: 'scene_variant',
         playbackStatus: 'playback_status',
         currentQueueItemId: 'current_queue_item_id',
         currentVideoId: 'current_video_id',
@@ -247,6 +323,8 @@ export async function createSqliteDb(sqlitePath) {
         currentChannel: 'current_channel',
         currentThumbnail: 'current_thumbnail',
         currentDurationSec: 'current_duration_sec',
+        currentBpm: 'current_bpm',
+        currentBeatOffsetMs: 'current_beat_offset_ms',
         playbackPositionSec: 'playback_position_sec',
         playbackUpdatedAtMs: 'playback_updated_at_ms',
         playbackVersion: 'playback_version',
@@ -384,6 +462,8 @@ export async function createSqliteDb(sqlitePath) {
         role: 'role',
         tokenHash: 'token_hash',
         connectionState: 'connection_state',
+        isKicked: 'is_kicked',
+        permissions: 'permissions_json',
         playerState: 'player_state',
         socketId: 'socket_id',
         lastSeenAtMs: 'last_seen_at_ms',
@@ -394,7 +474,13 @@ export async function createSqliteDb(sqlitePath) {
       for (const [key, value] of Object.entries(fields)) {
         if (columnMap[key] !== undefined && value !== undefined) {
           sets.push(`${columnMap[key]} = ?`);
-          values.push(value);
+          if (key === 'permissions') {
+            values.push(JSON.stringify(value));
+          } else if (key === 'isKicked') {
+            values.push(value ? 1 : 0);
+          } else {
+            values.push(value);
+          }
         }
       }
       if (sets.length === 0) return this.getParticipantById(participantId);
@@ -600,6 +686,89 @@ export async function createSqliteDb(sqlitePath) {
 
     async pruneExpiredCache(nowMs = Date.now()) {
       db.prepare('DELETE FROM youtube_cache WHERE expires_at_ms <= ?').run(nowMs);
+    },
+
+    async markClientKicked(roomId, clientId, kickedAtMs = Date.now()) {
+      if (!clientId) return;
+      db.prepare(`
+        INSERT INTO kicked_clients (room_id, client_id, kicked_at_ms)
+        VALUES (?, ?, ?)
+        ON CONFLICT(room_id, client_id) DO UPDATE SET kicked_at_ms = excluded.kicked_at_ms
+      `).run(roomId, clientId, kickedAtMs);
+    },
+
+    async isClientKicked(roomId, clientId) {
+      if (!clientId) return false;
+      const row = db
+        .prepare('SELECT 1 AS hit FROM kicked_clients WHERE room_id = ? AND client_id = ?')
+        .get(roomId, clientId);
+      return Boolean(row?.hit);
+    },
+
+    async addPlayedHistory(entry) {
+      db.prepare(`
+        INSERT INTO played_history (
+          id, room_id, video_id, title, channel_title, thumbnail_url,
+          duration_sec, added_by_name, played_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        entry.id,
+        entry.roomId,
+        entry.videoId,
+        entry.title,
+        entry.channelTitle,
+        entry.thumbnailUrl,
+        entry.durationSec ?? 0,
+        entry.addedByName || 'Listener',
+        entry.playedAtMs
+      );
+      // Keep only the 10 most recent entries per room
+      db.prepare(`
+        DELETE FROM played_history
+        WHERE room_id = ? AND id NOT IN (
+          SELECT id FROM played_history
+          WHERE room_id = ?
+          ORDER BY played_at_ms DESC
+          LIMIT 10
+        )
+      `).run(entry.roomId, entry.roomId);
+      return this.listPlayedHistory(entry.roomId, 10);
+    },
+
+    async listPlayedHistory(roomId, limit = 10) {
+      const rows = db
+        .prepare(`
+          SELECT * FROM played_history
+          WHERE room_id = ?
+          ORDER BY played_at_ms DESC
+          LIMIT ?
+        `)
+        .all(roomId, limit);
+      return rows.map(mapHistoryItem);
+    },
+
+    async setSongTempo(roomId, videoId, bpm, beatOffsetMs = 0, updatedAtMs = Date.now()) {
+      db.prepare(`
+        INSERT INTO song_tempos (room_id, video_id, bpm, beat_offset_ms, updated_at_ms)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(room_id, video_id) DO UPDATE SET
+          bpm = excluded.bpm,
+          beat_offset_ms = excluded.beat_offset_ms,
+          updated_at_ms = excluded.updated_at_ms
+      `).run(roomId, videoId, bpm, beatOffsetMs, updatedAtMs);
+      return { bpm, beatOffsetMs };
+    },
+
+    async getSongTempo(roomId, videoId) {
+      if (!videoId) return null;
+      const row = db
+        .prepare('SELECT bpm, beat_offset_ms FROM song_tempos WHERE room_id = ? AND video_id = ?')
+        .get(roomId, videoId);
+      if (!row) return null;
+      return {
+        bpm: Number(row.bpm || 120),
+        beatOffsetMs: Number(row.beat_offset_ms || 0)
+      };
     }
   };
 }

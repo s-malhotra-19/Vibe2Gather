@@ -23,6 +23,7 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
   const [you, setYou] = useState(null);
   const [participants, setParticipants] = useState([]);
   const [queue, setQueue] = useState([]);
+  const [history, setHistory] = useState([]);
   const [playback, setPlayback] = useState(null);
   const [messages, setMessages] = useState([]);
   const [reactions, setReactions] = useState([]);
@@ -51,6 +52,7 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
       setYou(snapshot.you);
       setParticipants(snapshot.participants || []);
       setQueue(snapshot.queue || []);
+      setHistory(snapshot.history || []);
       applyPlaybackIfNewer(snapshot.playback || null, true);
       setMessages(snapshot.messages || []);
       setYoutubeConfigured(Boolean(snapshot.youtubeConfigured));
@@ -111,6 +113,7 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
         if (
           ack.error?.code === 'INVALID_SESSION' ||
           ack.error?.code === 'SESSION_EXPIRED' ||
+          ack.error?.code === 'USER_KICKED' ||
           ack.error?.code === 'ROOM_NOT_FOUND'
         ) {
           onInvalidRef.current?.(ack.error.message);
@@ -168,12 +171,29 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
 
     socket.on('participant-updated', ({ participant }) => {
       if (!participant) return;
+      if (participant.id === session.participantId) {
+        setYou(participant);
+      }
       setParticipants((prev) => {
         if (prev.some((p) => p.id === participant.id)) {
           return prev.map((p) => (p.id === participant.id ? participant : p));
         }
         return [...prev, participant];
       });
+    });
+
+    socket.on('kicked', ({ message }) => {
+      onInvalidRef.current?.(
+        message || 'You were removed from this room by the host and cannot rejoin.'
+      );
+    });
+
+    socket.on('history-updated', ({ history: nextHistory }) => {
+      setHistory(nextHistory || []);
+    });
+
+    socket.on('scene-changed', ({ sceneVariant }) => {
+      setRoom((prev) => (prev ? { ...prev, sceneVariant } : prev));
     });
 
     socket.on('playback-update', ({ playback: nextPlayback }) => {
@@ -291,6 +311,7 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
     you,
     participants,
     queue,
+    history,
     playback,
     messages,
     reactions,
@@ -318,6 +339,11 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
       undoRemove: (undoToken) => emitAction('queue-undo-remove', { undoToken }),
       reorderQueue: (orderedIds) => emitAction('queue-reorder', { orderedIds }),
       clearQueue: () => emitAction('queue-clear'),
+      kickParticipant: (participantId) => emitAction('kick-participant', { participantId }),
+      updatePermissions: (participantId, permissions) =>
+        emitAction('update-permissions', { participantId, permissions }),
+      changeScene: (sceneVariant) => emitAction('scene-changed', { sceneVariant }),
+      setTempo: (bpm, beatOffsetMs = 0) => emitAction('set-tempo', { bpm, beatOffsetMs }),
       changeGenre: (genre, refresh = false) => {
         setRecsLoading(true);
         return emitAction('genre-changed', { genre, refresh });
