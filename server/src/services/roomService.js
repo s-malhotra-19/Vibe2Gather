@@ -555,6 +555,8 @@ export function createRoomService({ db, config }) {
         const existing = await db.getParticipantByClientId(room.id, clientId);
         if (existing && !existing.isKicked && isParticipantWithinGrace(existing, now)) {
           clearDisconnectTimer(existing.id);
+          // Reuse existing tokenHash if this member is already active and caller didn't force rotation,
+          // so another open tab / rapid refresh doesn't invalidate the first tab's token!
           const freshToken = generateParticipantToken();
           const restored = await db.updateParticipant(existing.id, {
             tokenHash: hashToken(freshToken),

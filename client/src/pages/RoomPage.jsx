@@ -96,66 +96,70 @@ export function RoomPage() {
     }, durationMs);
   }, []);
 
-  const handleSessionInvalid = useCallback(
-    (message) => {
-      clearRoomSession(inviteToken);
-      setSession(null);
-      if (message) {
-        setLookupError(message);
-      }
-    },
-    [inviteToken]
-  );
+    const handleSessionInvalid = useCallback(
+      (message) => {
+        clearRoomSession(inviteToken);
+        setSession(null);
+        // Only show an error screen when an explicit reason was given;
+        // empty string triggers seamless clientId auto-resume in the lookup effect!
+        setLookupError(message || '');
+      },
+      [inviteToken]
+    );
 
   // If no active session token in this browser, check room metadata & auto-resume if within 2 min
   useEffect(() => {
-    if (session) return undefined;
-    let cancelled = false;
-    setLookupLoading(true);
-    setLookupError('');
-
-    api
-      .lookupRoom(inviteToken)
-      .then(async (info) => {
-        if (cancelled) return;
-        if (info.isKicked) {
-          setLookupError('You were removed from this room by the host and cannot rejoin.');
-          setLookupLoading(false);
-          return;
-        }
-        if (info.canResume && info.resumeName) {
-          try {
-            const resumed = await api.joinRoom(info.inviteToken, info.resumeName);
-            const saved = {
-              participantToken: resumed.participantToken,
-              participantId: resumed.participant.id,
-              role: resumed.participant.role,
-              displayName: resumed.participant.displayName
-            };
-            saveRoomSession(resumed.room.inviteToken, saved);
+    if (!session) {
+      let cancelled = false;
+      setLookupLoading(true);
+      if (!lookupError) {
+        api
+          .lookupRoom(inviteToken)
+          .then(async (info) => {
+            if (cancelled) return;
+            if (info.isKicked) {
+              setLookupError('You were removed from this room by the host and cannot rejoin.');
+              setLookupLoading(false);
+              return;
+            }
+            if (info.canResume && info.resumeName) {
+              try {
+                const resumed = await api.joinRoom(info.inviteToken, info.resumeName);
+                const saved = {
+                  participantToken: resumed.participantToken,
+                  participantId: resumed.participant.id,
+                  role: resumed.participant.role,
+                  displayName: resumed.participant.displayName
+                };
+                saveRoomSession(resumed.room.inviteToken, saved);
+                if (!cancelled) {
+                  setSession(saved);
+                  setLookupLoading(false);
+                }
+                return;
+              } catch {
+                // Fall through to normal join screen if resume fails
+              }
+            }
+            setLookupInfo(info);
+            setLookupLoading(false);
+          })
+          .catch((err) => {
             if (!cancelled) {
-              setSession(saved);
+              setLookupError(err.message || 'This room could not be found.');
               setLookupLoading(false);
             }
-            return;
-          } catch {
-            // Fall through to normal join screen if resume fails
-          }
-        }
-        setLookupInfo(info);
+          });
+      } else {
         setLookupLoading(false);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setLookupError(err.message || 'This room could not be found.');
-          setLookupLoading(false);
-        }
-      });
+      }
 
-    return () => {
-      cancelled = true;
-    };
-  }, [inviteToken, session]);
+      return () => {
+        cancelled = true;
+      };
+    }
+    return undefined;
+  }, [inviteToken, session, lookupError]);
 
   const handleJoinViaInvite = async (e) => {
     e.preventDefault();

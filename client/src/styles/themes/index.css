@@ -29,8 +29,7 @@
 }
 
 .room-header,
-.room-main,
-.mobile-pane-switcher {
+.room-main {
   position: relative;
   z-index: 2;
 }

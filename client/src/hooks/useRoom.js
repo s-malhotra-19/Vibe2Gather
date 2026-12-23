@@ -103,20 +103,43 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
     const socket = createRoomSocket();
     socketRef.current = socket;
     setConnectionStatus('connecting');
+    let cancelled = false;
+    let retryTimer = null;
 
-    const handleJoin = async () => {
-      const ack = await emitWithAck(socket, 'join-room', {
-        inviteToken,
-        participantToken: session.participantToken
-      });
+    const handleJoin = async (attempt = 0) => {
+      if (cancelled) return;
+      const ack = await emitWithAck(
+        socket,
+        'join-room',
+        {
+          inviteToken,
+          participantToken: session.participantToken
+        },
+        15000
+      );
+      if (cancelled) return;
+
       if (!ack.ok) {
+        // Retry silently on transient timeout (e.g., cold server start or slow refresh)
+        if (ack.error?.code === 'TIMEOUT' && attempt < 3 && socket.connected) {
+          setConnectionStatus('reconnecting');
+          retryTimer = setTimeout(() => handleJoin(attempt + 1), 1200 * (attempt + 1));
+          return;
+        }
+
         if (
           ack.error?.code === 'INVALID_SESSION' ||
           ack.error?.code === 'SESSION_EXPIRED' ||
           ack.error?.code === 'USER_KICKED' ||
           ack.error?.code === 'ROOM_NOT_FOUND'
         ) {
-          onInvalidRef.current?.(ack.error.message);
+          // For USER_KICKED or ROOM_NOT_FOUND, notify immediately
+          if (ack.error?.code === 'USER_KICKED' || ack.error?.code === 'ROOM_NOT_FOUND') {
+            onInvalidRef.current?.(ack.error.message);
+            return;
+          }
+          // For INVALID_SESSION (e.g. rotated token on fast refresh), let RoomPage auto-resume via clientId
+          onInvalidRef.current?.('');
           return;
         }
         onToastRef.current?.(ack.error?.message || 'Failed to join room.', 'error');
@@ -129,11 +152,13 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
       setConnectionStatus('online');
 
       const { offsetMs, rttMs: measuredRtt } = await syncClockOffset(socket);
-      setServerOffsetMs(offsetMs);
-      setRttMs(measuredRtt);
+      if (!cancelled) {
+        setServerOffsetMs(offsetMs);
+        setRttMs(measuredRtt);
+      }
     };
 
-    socket.on('connect', handleJoin);
+    socket.on('connect', () => handleJoin(0));
 
     socket.on('disconnect', () => {
       setConnectionStatus('reconnecting');
@@ -275,6 +300,8 @@ export function useRoom({ inviteToken, session, onSessionInvalid, onToast }) {
     }, 30000);
 
     return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
       clearInterval(syncTimer);
       socket.removeAllListeners();
       socket.disconnect();

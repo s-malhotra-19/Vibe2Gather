@@ -5,21 +5,25 @@ const SOCKET_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '') 
 export function createRoomSocket() {
   return io(SOCKET_URL, {
     autoConnect: false,
-    transports: ['websocket', 'polling'],
+    transports: ['polling', 'websocket'],
     reconnection: true,
     reconnectionAttempts: Infinity,
     reconnectionDelay: 1000,
-    reconnectionDelayMax: 6000
+    reconnectionDelayMax: 6000,
+    timeout: 20000
   });
 }
 
-export function emitWithAck(socket, eventName, payload = {}, timeoutMs = 8000) {
+export function emitWithAck(socket, eventName, payload = {}, timeoutMs = 15000) {
   return new Promise((resolve) => {
     let settled = false;
     const timer = setTimeout(() => {
       if (!settled) {
         settled = true;
-        resolve({ ok: false, error: { code: 'TIMEOUT', message: 'Server did not respond in time.' } });
+        resolve({
+          ok: false,
+          error: { code: 'TIMEOUT', message: 'Connection is slow. Retrying…' }
+        });
       }
     }, timeoutMs);
 

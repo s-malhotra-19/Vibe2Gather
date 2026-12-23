@@ -140,7 +140,6 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
         }
 
         const snapshot = await roomService.getRoomSnapshot(room.id, updatedParticipant);
-        socket.emit('room-state', snapshot);
 
         if (cameBackOnline) {
           socket.to(room.inviteToken).emit('participant-updated', {
