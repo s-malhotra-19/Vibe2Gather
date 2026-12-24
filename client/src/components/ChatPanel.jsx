@@ -5,6 +5,7 @@ import { formatClockTime, getGenreMeta } from '../constants/genres.js';
 export function ChatPanel({ genre, messages, reactions = [], youId, onSendMessage, onSendReaction }) {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
   const endRef = useRef(null);
   const genreMeta = getGenreMeta(genre);
 
@@ -16,11 +17,14 @@ export function ChatPanel({ genre, messages, reactions = [], youId, onSendMessag
     e.preventDefault();
     const trimmed = draft.trim();
     if (!trimmed || sending) return;
+    const clientMessageId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
     setSending(true);
+    setSendError('');
     setDraft('');
-    const res = await onSendMessage(trimmed);
+    const res = await onSendMessage(trimmed, clientMessageId);
     if (!res?.ok) {
-      setDraft(trimmed);
+      setDraft((current) => current || trimmed);
+      setSendError(res?.error?.message || 'Message could not be sent. Please try again.');
     }
     setSending(false);
   };
@@ -96,13 +100,31 @@ export function ChatPanel({ genre, messages, reactions = [], youId, onSendMessag
         </div>
       )}
 
+      {sendError && (
+        <div
+          role="alert"
+          style={{
+            padding: '6px 12px',
+            fontSize: '0.75rem',
+            color: '#fecaca',
+            background: 'rgba(185, 28, 28, 0.25)',
+            borderTop: '1px solid rgba(248, 113, 113, 0.3)'
+          }}
+        >
+          {sendError}
+        </div>
+      )}
+
       <form className="chat-form" onSubmit={handleSubmit}>
         <input
           type="text"
           className="chat-input"
           placeholder={genreMeta.inputPlaceholder || `Message the ${genreMeta.label.toLowerCase()} room…`}
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            if (sendError) setSendError('');
+          }}
           maxLength={500}
         />
         <button

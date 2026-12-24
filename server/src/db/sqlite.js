@@ -428,15 +428,24 @@ export async function createSqliteDb(sqlitePath) {
       return rows.map(mapParticipant);
     },
 
-    async listExpiredReconnecting(reconnectGraceMs = 2 * 60 * 1000, nowMs = Date.now()) {
+    async listExpiredReconnecting(reconnectGraceMs = 2 * 60 * 1000, nowMs = Date.now(), roomId = null) {
       const cutoff = nowMs - reconnectGraceMs;
-      const rows = db
-        .prepare(`
-          SELECT * FROM participants
-          WHERE connection_state = 'reconnecting'
-            AND COALESCE(disconnected_at_ms, last_seen_at_ms) < ?
-        `)
-        .all(cutoff);
+      const rows = roomId
+        ? db
+            .prepare(`
+              SELECT * FROM participants
+              WHERE room_id = ?
+                AND connection_state = 'reconnecting'
+                AND COALESCE(disconnected_at_ms, last_seen_at_ms) < ?
+            `)
+            .all(roomId, cutoff)
+        : db
+            .prepare(`
+              SELECT * FROM participants
+              WHERE connection_state = 'reconnecting'
+                AND COALESCE(disconnected_at_ms, last_seen_at_ms) < ?
+            `)
+            .all(cutoff);
       return rows.map(mapParticipant);
     },
 

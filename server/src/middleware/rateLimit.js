@@ -34,8 +34,17 @@ export function createRateLimiter({ windowMs, max, message = 'Too many requests.
 
 export function createSocketRateLimiter({ windowMs, max }) {
   const hits = new Map();
+  function sweep(now) {
+    if (hits.size < 500) return;
+    for (const [k, entry] of hits.entries()) {
+      if (entry.resetAt <= now) {
+        hits.delete(k);
+      }
+    }
+  }
   return function checkLimit(key) {
     const now = Date.now();
+    sweep(now);
     let entry = hits.get(key);
     if (!entry || entry.resetAt <= now) {
       entry = { count: 0, resetAt: now + windowMs };

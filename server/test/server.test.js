@@ -473,6 +473,176 @@ describe('SyncSound Host + 2 Guests: Permissions, Kick, Queue Pop, History, Temp
     assert.equal(restartA.playback.positionSec, 0);
   });
 
+  it('handles deployed invite URLs, 5-user limit, refresh restoration, chat dedup/REST fallback, and room isolation', async () => {
+    // 1. Create room with forwarded Vercel domain headers (no explicit CLIENT_ORIGIN in test config)
+    const createdA = await fetch(`${baseUrl}/api/rooms`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-forwarded-proto': 'https',
+        'x-forwarded-host': 'vibe2gather.vercel.app'
+      },
+      body: JSON.stringify({
+        displayName: 'HostA',
+        roomName: 'Room Alpha',
+        genre: 'chill',
+        clientId: 'br_host_alpha_1'
+      })
+    }).then((r) => r.json());
+    const tokenA = createdA.room.inviteToken;
+
+    // Lookup by invite token, room code, full URL, and invalid token
+    const lookupToken = await fetch(`${baseUrl}/api/rooms/lookup/${tokenA}`).then((r) => r.json());
+    assert.equal(lookupToken.inviteToken, tokenA);
+    assert.equal(lookupToken.participantCount, 1);
+
+    const lookupCode = await fetch(`${baseUrl}/api/rooms/lookup/${createdA.room.roomCode}`).then((r) =>
+      r.json()
+    );
+    assert.equal(lookupCode.inviteToken, tokenA);
+
+    const lookupFullUrl = await fetch(
+      `${baseUrl}/api/rooms/lookup/${encodeURIComponent(`https://vibe2gather.vercel.app/room/${tokenA}/?ref=share`)}`
+    ).then((r) => r.json());
+    assert.equal(lookupFullUrl.inviteToken, tokenA);
+
+    const lookupInvalid = await fetch(`${baseUrl}/api/rooms/lookup/nonexistent_token_123`);
+    assert.equal(lookupInvalid.status, 404);
+
+    // 2. Restore host session with existingParticipantToken -> MUST keep same token & NOT duplicate participant
+    const hostRestore = await fetch(`${baseUrl}/api/rooms/${tokenA}/join`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Participant-Token': createdA.participantToken,
+        'x-forwarded-proto': 'https',
+        'x-forwarded-host': 'vibe2gather.vercel.app'
+      },
+      body: JSON.stringify({
+        displayName: 'HostA',
+        clientId: 'br_host_alpha_1',
+        existingParticipantToken: createdA.participantToken
+      })
+    }).then((r) => r.json());
+    assert.equal(hostRestore.restored, true);
+    assert.equal(hostRestore.participantToken, createdA.participantToken);
+    assert.equal(hostRestore.participant.role, 'host');
+    assert.equal(hostRestore.room.inviteUrl, `https://vibe2gather.vercel.app/room/${tokenA}`);
+
+    // 3. Enforce max 5 participants (host + 4 guests; 6th rejected with 409 ROOM_FULL)
+    const guests = [];
+    for (let i = 1; i <= 4; i += 1) {
+      const g = await fetch(`${baseUrl}/api/rooms/${tokenA}/join`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayName: `Guest${i}`, clientId: `br_guest_cap_${i}` })
+      });
+      assert.equal(g.status, 201);
+      guests.push(await g.json());
+    }
+    const sixth = await fetch(`${baseUrl}/api/rooms/${tokenA}/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'Guest5', clientId: 'br_guest_cap_5' })
+    });
+    assert.equal(sixth.status, 409);
+    assert.equal((await sixth.json()).error.code, 'ROOM_FULL');
+
+    // 4. Create Room B to verify strict cross-room isolation
+    const createdB = await fetch(`${baseUrl}/api/rooms`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'HostB', genre: 'phonk', clientId: 'br_host_beta_1' })
+    }).then((r) => r.json());
+
+    const crossState = await fetch(`${baseUrl}/api/rooms/${tokenA}/state`, {
+      headers: { 'X-Participant-Token': createdB.participantToken }
+    });
+    assert.equal(crossState.status, 401);
+
+    // 5. Connect HostA, Guest1, HostB -> verify simultaneous chat, dedup, REST fallback, and disconnect permissions
+    const sockHostA = connectSocket();
+    const sockGuest1 = connectSocket();
+    const sockHostB = connectSocket();
+    await Promise.all([
+      waitForEvent(sockHostA, 'connect'),
+      waitForEvent(sockGuest1, 'connect'),
+      waitForEvent(sockHostB, 'connect')
+    ]);
+    await emitAck(sockHostA, 'join-room', { inviteToken: tokenA, participantToken: createdA.participantToken });
+    await emitAck(sockGuest1, 'join-room', { inviteToken: tokenA, participantToken: guests[0].participantToken });
+    await emitAck(sockHostB, 'join-room', { inviteToken: createdB.room.inviteToken, participantToken: createdB.participantToken });
+
+    // Host grants Guest1 'add' permission, then Guest1 disconnects -> participant-updated MUST preserve permissions
+    await emitAck(sockHostA, 'update-permissions', {
+      participantId: guests[0].participant.id,
+      permissions: { add: true }
+    });
+    const dcUpdatePromise = waitForEvent(sockHostA, 'participant-updated');
+    sockGuest1.disconnect();
+    const dcEvt = await dcUpdatePromise;
+    assert.equal(dcEvt.participant.connectionState, 'reconnecting');
+    assert.equal(dcEvt.participant.permissions.add, true, 'Disconnect event must preserve permissions');
+
+    // Duplicate clientMessageId on Socket.IO + REST fallback must only store 1 message
+    const dedupId = 'msg_dedup_test_001';
+    const firstMsg = await emitAck(sockHostA, 'chat-message', {
+      body: 'Hello dedup world',
+      clientMessageId: dedupId
+    });
+    assert.equal(firstMsg.ok, true);
+    assert.equal(firstMsg.deduplicated, false);
+
+    const dupSocket = await emitAck(sockHostA, 'chat-message', {
+      body: 'Hello dedup world',
+      clientMessageId: dedupId
+    });
+    assert.equal(dupSocket.ok, true);
+    assert.equal(dupSocket.deduplicated, true);
+    assert.equal(dupSocket.message.id, firstMsg.message.id);
+
+    const dupRest = await fetch(`${baseUrl}/api/rooms/${tokenA}/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Participant-Token': createdA.participantToken
+      },
+      body: JSON.stringify({ body: 'Hello dedup world', clientMessageId: dedupId })
+    }).then((r) => r.json());
+    assert.equal(dupRest.ok, true);
+    assert.equal(dupRest.deduplicated, true);
+    assert.equal(dupRest.message.id, firstMsg.message.id);
+
+    // Room B MUST NOT contain Room A's chat messages
+    const stateA = await fetch(`${baseUrl}/api/rooms/${tokenA}/state`, {
+      headers: {
+        'X-Participant-Token': createdA.participantToken,
+        'x-forwarded-proto': 'https',
+        'x-forwarded-host': 'vibe2gather.vercel.app'
+      }
+    }).then((r) => r.json());
+    assert.equal(stateA.room.inviteUrl, `https://vibe2gather.vercel.app/room/${tokenA}`);
+    assert.equal(stateA.participants.length, 5);
+    assert.equal(stateA.messages.filter((m) => m.body === 'Hello dedup world').length, 1);
+
+    const stateB = await fetch(`${baseUrl}/api/rooms/${createdB.room.inviteToken}/state`, {
+      headers: { 'X-Participant-Token': createdB.participantToken }
+    }).then((r) => r.json());
+    assert.equal(stateB.messages.filter((m) => m.body === 'Hello dedup world').length, 0);
+
+    // Send a new message via REST fallback (simulating broken Socket.IO) -> persisted & returned
+    const restOnly = await fetch(`${baseUrl}/api/rooms/${tokenA}/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Participant-Token': guests[1].participantToken
+      },
+      body: JSON.stringify({ body: 'Sent via REST fallback', clientMessageId: 'msg_rest_only_01' })
+    }).then((r) => r.json());
+    assert.equal(restOnly.ok, true);
+    assert.equal(restOnly.message.body, 'Sent via REST fallback');
+  });
+
   it('handles multi-tab presence, rejoin before/after grace window, and explicit Leave', async () => {
     const host = await fetch(`${baseUrl}/api/rooms`, {
       method: 'POST',

@@ -115,16 +115,46 @@ function RoomPageInner({ inviteToken }) {
     }, durationMs);
   }, []);
 
-    const handleSessionInvalid = useCallback(
-      (message) => {
-        clearRoomSession(inviteToken);
+  // Keep session synchronized across tabs of the same browser so token rotation
+  // never causes a ping-pong disconnect loop between open tabs.
+  useEffect(() => {
+    const key = `syncsound_session_${inviteToken}`;
+    const onStorage = (e) => {
+      if (e.key !== key) return;
+      if (!e.newValue) {
         setSession(null);
+        return;
+      }
+      try {
+        const parsed = JSON.parse(e.newValue);
+        if (parsed?.participantToken) {
+          setSession((prev) =>
+            prev?.participantToken === parsed.participantToken ? prev : parsed
+          );
+        }
+      } catch {
+        // Ignore malformed storage entries
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [inviteToken]);
+
+  const handleSessionInvalid = useCallback(
+    (message, { showJoinForm = false } = {}) => {
+      clearRoomSession(inviteToken);
+      setSession(null);
+      if (showJoinForm) {
+        setLookupError('');
+        setJoinError(message || 'Your session expired. Please rejoin the room.');
+      } else {
         // Only show an error screen when an explicit reason was given;
         // empty string triggers seamless clientId auto-resume in the lookup effect!
         setLookupError(message || '');
-      },
-      [inviteToken]
-    );
+      }
+    },
+    [inviteToken]
+  );
 
   // If no active session token in this browser, check room metadata & auto-resume if within 2 min
   useEffect(() => {

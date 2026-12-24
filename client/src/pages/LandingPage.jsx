@@ -58,8 +58,8 @@ export function LandingPage() {
     }
 
     // Allow users to paste a full invitation link into the room code field too
-    let identifier = cleanCode;
-    const match = cleanCode.match(/\/room\/([A-Za-z0-9_-]+)/);
+    let identifier = cleanCode.replace(/[#?].*$/, '').replace(/\/+$/, '');
+    const match = identifier.match(/\/room\/([A-Za-z0-9_-]+)/i);
     if (match) {
       identifier = match[1];
     }
@@ -69,6 +69,10 @@ export function LandingPage() {
     try {
       saveDisplayName(cleanName);
       const info = await api.lookupRoom(identifier);
+      if (info.isKicked) {
+        setError('You were removed from this room by the host and cannot rejoin.');
+        return;
+      }
       if (info.isFull) {
         setError(
           `This room is currently full (${info.participantCount}/${info.maxParticipants} listeners).`

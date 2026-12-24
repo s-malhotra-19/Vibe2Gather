@@ -40,9 +40,9 @@ export function emitWithAck(socket, eventName, payload = {}, timeoutMs = 15000) 
 /**
  * Estimates clock offset: estimatedServerNow = Date.now() + offsetMs
  */
-export async function syncClockOffset(socket) {
+export async function syncClockOffset(socket, sampleCount = 1) {
   const samples = [];
-  for (let i = 0; i < 3; i += 1) {
+  for (let i = 0; i < sampleCount; i += 1) {
     const t0 = Date.now();
     const res = await emitWithAck(socket, 'sync-ping', { clientSentAtMs: t0 }, 3000);
     const t1 = Date.now();

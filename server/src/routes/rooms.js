@@ -29,6 +29,12 @@ export function createRoomsRouter({ roomService, auth, io }) {
     message: 'Too many join attempts. Please wait a minute.'
   });
 
+  const chatLimiter = createRateLimiter({
+    windowMs: 10 * 1000,
+    max: 15,
+    message: 'Sending messages too fast. Pause a moment.'
+  });
+
   // Create a new room (creator automatically becomes host)
   router.post('/', createLimiter, async (req, res, next) => {
     try {
@@ -59,10 +65,14 @@ export function createRoomsRouter({ roomService, auth, io }) {
   // Join (or seamlessly restore within 2-min window using browser clientId)
   router.post('/:inviteToken/join', joinLimiter, async (req, res, next) => {
     try {
+      const existingToken =
+        req.body?.existingParticipantToken || req.get('x-participant-token') || '';
       const result = await roomService.joinRoom({
         inviteToken: req.params.inviteToken,
         displayName: req.body?.displayName,
-        clientId: req.body?.clientId || req.get('x-client-id') || ''
+        clientId: req.body?.clientId || req.get('x-client-id') || '',
+        existingParticipantToken: existingToken,
+        origin: getRequestOrigin(req)
       });
 
       if (io) {
@@ -96,12 +106,42 @@ export function createRoomsRouter({ roomService, auth, io }) {
   // Authenticated full room snapshot (used for initial load and reconnection)
   router.get('/:inviteToken/state', auth.requireParticipant(), async (req, res, next) => {
     try {
-      const snapshot = await roomService.getRoomSnapshot(req.room.id, req.participant);
+      const snapshot = await roomService.getRoomSnapshot(req.room.id, req.participant, {
+        origin: getRequestOrigin(req),
+        preloadedRoom: req.room
+      });
       res.json(snapshot);
     } catch (err) {
       next(err);
     }
   });
+
+  // Authenticated REST chat endpoint (fallback when Socket.IO is slow/reconnecting)
+  router.post(
+    '/:inviteToken/chat',
+    auth.requireParticipant(),
+    chatLimiter,
+    async (req, res, next) => {
+      try {
+        const result = await roomService.addUserChatMessage(
+          req.room,
+          req.participant,
+          req.body?.body,
+          req.body?.clientMessageId || null
+        );
+        if (io && !result.deduplicated) {
+          io.to(req.room.inviteToken).emit('chat-message', { message: result.message });
+        }
+        res.status(result.deduplicated ? 200 : 201).json({
+          ok: true,
+          message: result.message,
+          deduplicated: Boolean(result.deduplicated)
+        });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   // Leave a room explicitly and free up a participant slot immediately
   router.post('/:inviteToken/leave', auth.requireParticipant(), async (req, res, next) => {

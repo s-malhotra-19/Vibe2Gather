@@ -121,29 +121,62 @@ function mapMessage(row) {
 export async function createPostgresDb(connectionString) {
   const pool = new Pool({
     connectionString,
+    max: Math.max(2, Number(process.env.PG_POOL_MAX || (process.env.VERCEL ? 5 : 10))),
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
+    allowExitOnIdle: Boolean(process.env.VERCEL),
     ssl: connectionString.includes('localhost') || connectionString.includes('127.0.0.1')
       ? false
       : { rejectUnauthorized: false }
   });
 
-  const schemaSql = fs.readFileSync(path.join(__dirname, 'schema.postgres.sql'), 'utf8');
-  await pool.query(schemaSql);
-  // Safe idempotent migrations for existing PostgreSQL / Supabase / Neon databases
-  await pool.query("ALTER TABLE rooms ADD COLUMN IF NOT EXISTS scene_variant TEXT NOT NULL DEFAULT 'rose-moon';");
-  await pool.query('ALTER TABLE rooms ADD COLUMN IF NOT EXISTS current_bpm DOUBLE PRECISION NOT NULL DEFAULT 120;');
-  await pool.query('ALTER TABLE rooms ADD COLUMN IF NOT EXISTS current_beat_offset_ms INTEGER NOT NULL DEFAULT 0;');
-  await pool.query('ALTER TABLE participants ADD COLUMN IF NOT EXISTS client_id TEXT;');
-  await pool.query('ALTER TABLE participants ADD COLUMN IF NOT EXISTS disconnected_at_ms BIGINT;');
-  await pool.query('ALTER TABLE participants ADD COLUMN IF NOT EXISTS is_kicked INTEGER NOT NULL DEFAULT 0;');
-  await pool.query(
-    `ALTER TABLE participants ADD COLUMN IF NOT EXISTS permissions_json TEXT NOT NULL DEFAULT '{"playback":false,"skip":false,"add":false,"manageQueue":false}';`
-  );
-  await pool.query(
-    'CREATE INDEX IF NOT EXISTS idx_participants_room_client ON participants(room_id, client_id);'
-  );
-  // Migrate removed 'edm' genre to 'phonk'
-  await pool.query("UPDATE rooms SET genre = 'phonk' WHERE genre = 'edm';");
-  await pool.query("UPDATE chat_messages SET genre_at_send = 'phonk' WHERE genre_at_send = 'edm';");
+  // Prevent unhandled error crashes when Neon closes idle serverless connections
+  pool.on('error', (err) => {
+    console.error('[SyncSound Postgres Pool Error]', err?.message || err);
+  });
+
+  // Fast schema check: skip DDL round-trips on cold starts when schema is already up to date
+  let schemaReady = false;
+  try {
+    const check = await pool.query(`
+      SELECT
+        EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'rooms' AND column_name = 'current_beat_offset_ms') AS has_rooms_cols,
+        EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'participants' AND column_name = 'permissions_json') AS has_part_cols,
+        EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'song_tempos') AS has_tempo_tbl,
+        EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'kicked_clients') AS has_kicked_tbl,
+        EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'played_history') AS has_history_tbl
+    `);
+    const row = check.rows[0] || {};
+    schemaReady = Boolean(
+      row.has_rooms_cols &&
+        row.has_part_cols &&
+        row.has_tempo_tbl &&
+        row.has_kicked_tbl &&
+        row.has_history_tbl
+    );
+  } catch {
+    schemaReady = false;
+  }
+
+  if (!schemaReady) {
+    const schemaSql = fs.readFileSync(path.join(__dirname, 'schema.postgres.sql'), 'utf8');
+    await pool.query(schemaSql);
+    // Safe idempotent migrations for existing PostgreSQL / Supabase / Neon databases
+    await pool.query(
+      "ALTER TABLE rooms ADD COLUMN IF NOT EXISTS scene_variant TEXT NOT NULL DEFAULT 'rose-moon'; " +
+        'ALTER TABLE rooms ADD COLUMN IF NOT EXISTS current_bpm DOUBLE PRECISION NOT NULL DEFAULT 120; ' +
+        'ALTER TABLE rooms ADD COLUMN IF NOT EXISTS current_beat_offset_ms INTEGER NOT NULL DEFAULT 0; ' +
+        'ALTER TABLE participants ADD COLUMN IF NOT EXISTS client_id TEXT; ' +
+        'ALTER TABLE participants ADD COLUMN IF NOT EXISTS disconnected_at_ms BIGINT; ' +
+        'ALTER TABLE participants ADD COLUMN IF NOT EXISTS is_kicked INTEGER NOT NULL DEFAULT 0; ' +
+        `ALTER TABLE participants ADD COLUMN IF NOT EXISTS permissions_json TEXT NOT NULL DEFAULT '{"playback":false,"skip":false,"add":false,"manageQueue":false}'; ` +
+        'CREATE INDEX IF NOT EXISTS idx_participants_room_client ON participants(room_id, client_id); ' +
+        "UPDATE rooms SET genre = 'phonk' WHERE genre = 'edm'; " +
+        "UPDATE chat_messages SET genre_at_send = 'phonk' WHERE genre_at_send = 'edm';"
+    );
+  }
 
   return {
     dialect: 'postgres',
@@ -329,16 +362,26 @@ export async function createPostgresDb(connectionString) {
       return rows.map(mapParticipant);
     },
 
-    async listExpiredReconnecting(reconnectGraceMs = 2 * 60 * 1000, nowMs = Date.now()) {
+    async listExpiredReconnecting(reconnectGraceMs = 2 * 60 * 1000, nowMs = Date.now(), roomId = null) {
       const cutoff = nowMs - reconnectGraceMs;
-      const { rows } = await pool.query(
-        `
-        SELECT * FROM participants
-        WHERE connection_state = 'reconnecting'
-          AND COALESCE(disconnected_at_ms, last_seen_at_ms) < $1
-        `,
-        [cutoff]
-      );
+      const { rows } = roomId
+        ? await pool.query(
+            `
+            SELECT * FROM participants
+            WHERE room_id = $1
+              AND connection_state = 'reconnecting'
+              AND COALESCE(disconnected_at_ms, last_seen_at_ms) < $2
+            `,
+            [roomId, cutoff]
+          )
+        : await pool.query(
+            `
+            SELECT * FROM participants
+            WHERE connection_state = 'reconnecting'
+              AND COALESCE(disconnected_at_ms, last_seen_at_ms) < $1
+            `,
+            [cutoff]
+          );
       return rows.map(mapParticipant);
     },
 
@@ -433,31 +476,34 @@ export async function createPostgresDb(connectionString) {
           'SELECT COALESCE(MAX(position), -1)::int AS max_pos FROM queue_items WHERE room_id = $1',
           [roomId]
         );
-        let nextPos = Number(rows[0]?.max_pos ?? -1) + 1;
-        for (const item of items) {
-          await client.query(
-            `
-            INSERT INTO queue_items (
-              id, room_id, video_id, title, channel_title, thumbnail_url,
-              duration_sec, position, added_by_name, source, created_at_ms
-            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-            `,
-            [
-              item.id,
-              roomId,
-              item.videoId,
-              item.title,
-              item.channelTitle,
-              item.thumbnailUrl,
-              item.durationSec,
-              nextPos,
-              item.addedByName,
-              item.source,
-              item.createdAtMs
-            ]
+        const startPos = Number(rows[0]?.max_pos ?? -1) + 1;
+        const values = [];
+        const placeholders = items.map((item, idx) => {
+          const base = idx * 11;
+          values.push(
+            item.id,
+            roomId,
+            item.videoId,
+            item.title,
+            item.channelTitle,
+            item.thumbnailUrl,
+            item.durationSec,
+            startPos + idx,
+            item.addedByName,
+            item.source,
+            item.createdAtMs
           );
-          nextPos += 1;
-        }
+          return `($${base + 1},$${base + 2},$${base + 3},$${base + 4},$${base + 5},$${base + 6},$${base + 7},$${base + 8},$${base + 9},$${base + 10},$${base + 11})`;
+        });
+        await client.query(
+          `
+          INSERT INTO queue_items (
+            id, room_id, video_id, title, channel_title, thumbnail_url,
+            duration_sec, position, added_by_name, source, created_at_ms
+          ) VALUES ${placeholders.join(',')}
+          `,
+          values
+        );
         await client.query('COMMIT');
       } catch (err) {
         await client.query('ROLLBACK');
@@ -497,10 +543,21 @@ export async function createPostgresDb(connectionString) {
           ]
         );
         ids.splice(targetPos, 0, item.id);
-        for (let idx = 0; idx < ids.length; idx += 1) {
+        if (ids.length > 0) {
+          const vals = [roomId];
+          const rowsSql = ids.map((id, idx) => {
+            const base = idx * 2 + 2;
+            vals.push(id, idx);
+            return `($${base}::text, $${base + 1}::int)`;
+          });
           await client.query(
-            'UPDATE queue_items SET position = $1 WHERE room_id = $2 AND id = $3',
-            [idx, roomId, ids[idx]]
+            `
+            UPDATE queue_items AS q
+            SET position = v.pos
+            FROM (VALUES ${rowsSql.join(',')}) AS v(id, pos)
+            WHERE q.room_id = $1 AND q.id = v.id
+            `,
+            vals
           );
         }
         await client.query('COMMIT');
@@ -519,27 +576,27 @@ export async function createPostgresDb(connectionString) {
         queueItemId
       ]);
       const remaining = await this.listQueue(roomId);
-      await this.reorderQueue(roomId, remaining.map((item) => item.id));
-      return this.listQueue(roomId);
+      if (!remaining.length) return [];
+      return this.reorderQueue(roomId, remaining.map((item) => item.id));
     },
 
     async reorderQueue(roomId, orderedIds) {
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
-        for (let idx = 0; idx < orderedIds.length; idx += 1) {
-          await client.query(
-            'UPDATE queue_items SET position = $1 WHERE room_id = $2 AND id = $3',
-            [idx, roomId, orderedIds[idx]]
-          );
-        }
-        await client.query('COMMIT');
-      } catch (err) {
-        await client.query('ROLLBACK');
-        throw err;
-      } finally {
-        client.release();
-      }
+      if (!orderedIds.length) return this.listQueue(roomId);
+      const vals = [roomId];
+      const rowsSql = orderedIds.map((id, idx) => {
+        const base = idx * 2 + 2;
+        vals.push(id, idx);
+        return `($${base}::text, $${base + 1}::int)`;
+      });
+      await pool.query(
+        `
+        UPDATE queue_items AS q
+        SET position = v.pos
+        FROM (VALUES ${rowsSql.join(',')}) AS v(id, pos)
+        WHERE q.room_id = $1 AND q.id = v.id
+        `,
+        vals
+      );
       return this.listQueue(roomId);
     },
 

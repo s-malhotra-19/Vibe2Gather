@@ -443,9 +443,27 @@ export function createRoomService({ db, config }) {
     };
   }
 
+  function resolveInviteUrl(inviteToken, origin = '') {
+    const baseOrigin = config.hasExplicitClientOrigin
+      ? config.clientOrigin
+      : (origin || config.clientOrigin).replace(/\/$/, '');
+    return `${baseOrigin}/room/${inviteToken}`;
+  }
+
   async function findRoomByIdentifier(identifier) {
     if (!identifier || typeof identifier !== 'string') return null;
-    const trimmed = identifier.trim();
+    let trimmed = identifier.trim();
+    try {
+      trimmed = decodeURIComponent(trimmed).trim();
+    } catch {
+      // Keep raw trimmed value
+    }
+    // Accept full invite URLs accidentally passed as identifiers
+    trimmed = trimmed.replace(/[#?].*$/, '').replace(/\/+$/, '');
+    const urlMatch = trimmed.match(/\/room\/([A-Za-z0-9_-]+)/i);
+    if (urlMatch) {
+      trimmed = urlMatch[1];
+    }
     if (!trimmed) return null;
 
     let room = await db.getRoomByInviteToken(trimmed);
@@ -470,21 +488,22 @@ export function createRoomService({ db, config }) {
       );
     }
 
-    await expireOldParticipantsInRoom(room);
-    const occupiedSeats = await db.countOccupiedSeats(room.id, reconnectGraceMs);
-    const participants = await db.listActiveParticipants(room.id, reconnectGraceMs);
-    const host = participants.find((p) => p.role === 'host');
-
     const clientId = sanitizeClientId(rawClientId);
-    const isKicked = clientId ? await db.isClientKicked(room.id, clientId) : false;
+    await expireOldParticipantsInRoom(room);
+
+    const [participants, isKicked, existing] = await Promise.all([
+      db.listActiveParticipants(room.id, reconnectGraceMs),
+      clientId ? db.isClientKicked(room.id, clientId) : Promise.resolve(false),
+      clientId ? db.getParticipantByClientId(room.id, clientId) : Promise.resolve(null)
+    ]);
+
+    const occupiedSeats = participants.length;
+    const host = participants.find((p) => p.role === 'host');
     let canResume = false;
     let resumeName = null;
-    if (clientId && !isKicked) {
-      const existing = await db.getParticipantByClientId(room.id, clientId);
-      if (existing && !existing.isKicked && isParticipantWithinGrace(existing)) {
-        canResume = true;
-        resumeName = existing.displayName;
-      }
+    if (clientId && !isKicked && existing && !existing.isKicked && isParticipantWithinGrace(existing)) {
+      canResume = true;
+      resumeName = existing.displayName;
     }
 
     return {
@@ -510,9 +529,8 @@ export function createRoomService({ db, config }) {
   }
 
   async function expireOldParticipantsInRoom(room) {
-    const expired = await db.listExpiredReconnecting(reconnectGraceMs, Date.now());
-    const inRoom = expired.filter((p) => p.roomId === room.id);
-    for (const p of inRoom) {
+    const expired = await db.listExpiredReconnecting(reconnectGraceMs, Date.now(), room.id);
+    for (const p of expired) {
       const activeTabs = participantSockets.get(p.id);
       if (activeTabs && activeTabs.size > 0) continue;
       clearDisconnectTimer(p.id);
@@ -523,10 +541,16 @@ export function createRoomService({ db, config }) {
         lastSeenAtMs: Date.now()
       });
     }
-    return inRoom;
+    return expired;
   }
 
-  async function joinRoom({ inviteToken, displayName: rawName, clientId: rawClientId }) {
+  async function joinRoom({
+    inviteToken,
+    displayName: rawName,
+    clientId: rawClientId,
+    existingParticipantToken = '',
+    origin = ''
+  }) {
     const room = await findRoomByIdentifier(inviteToken);
     if (!room) {
       throw new AppError(
@@ -558,28 +582,37 @@ export function createRoomService({ db, config }) {
         const existing = await db.getParticipantByClientId(room.id, clientId);
         if (existing && !existing.isKicked && isParticipantWithinGrace(existing, now)) {
           clearDisconnectTimer(existing.id);
-          // Reuse existing tokenHash if this member is already active and caller didn't force rotation,
-          // so another open tab / rapid refresh doesn't invalidate the first tab's token!
-          const freshToken = generateParticipantToken();
-          const restored = await db.updateParticipant(existing.id, {
-            tokenHash: hashToken(freshToken),
+          // Preserve existing token if the caller still holds it so multi-tab / rapid refresh
+          // never invalidates the user's other open tabs!
+          const cleanExistingToken = String(existingParticipantToken || '').trim();
+          const keepsExistingToken =
+            Boolean(cleanExistingToken) && hashToken(cleanExistingToken) === existing.tokenHash;
+          const responseToken = keepsExistingToken ? cleanExistingToken : generateParticipantToken();
+          const updateFields = {
             connectionState: 'online',
             disconnectedAtMs: null,
             lastSeenAtMs: now
-          });
-          await db.updateRoom(room.id, { lastActivityAtMs: now });
+          };
+          if (!keepsExistingToken) {
+            updateFields.tokenHash = hashToken(responseToken);
+          }
+          const [restored] = await Promise.all([
+            db.updateParticipant(existing.id, updateFields),
+            db.updateRoom(room.id, { lastActivityAtMs: now })
+          ]);
           return {
             room: {
               id: room.id,
               roomCode: room.roomCode,
               inviteToken: room.inviteToken,
+              inviteUrl: resolveInviteUrl(room.inviteToken, origin),
               name: room.name,
               genre: room.genre,
               maxParticipants: config.maxRoomParticipants,
               reconnectGraceMs
             },
             participant: serializeParticipant(restored),
-            participantToken: freshToken,
+            participantToken: responseToken,
             restored: true,
             systemMessage: null
           };
@@ -603,23 +636,25 @@ export function createRoomService({ db, config }) {
       const participantId = generateId();
       const participantToken = generateParticipantToken();
 
-      const participant = await db.createParticipant({
-        id: participantId,
-        roomId: room.id,
-        clientId,
-        displayName,
-        role: 'guest',
-        tokenHash: hashToken(participantToken),
-        avatarColor: pickAvatarColor(participantId),
-        connectionState: 'online',
-        playerState: 'idle',
-        socketId: null,
-        joinedAtMs: now,
-        lastSeenAtMs: now,
-        disconnectedAtMs: null
-      });
+      const [participant] = await Promise.all([
+        db.createParticipant({
+          id: participantId,
+          roomId: room.id,
+          clientId,
+          displayName,
+          role: 'guest',
+          tokenHash: hashToken(participantToken),
+          avatarColor: pickAvatarColor(participantId),
+          connectionState: 'online',
+          playerState: 'idle',
+          socketId: null,
+          joinedAtMs: now,
+          lastSeenAtMs: now,
+          disconnectedAtMs: null
+        }),
+        db.updateRoom(room.id, { lastActivityAtMs: now })
+      ]);
 
-      await db.updateRoom(room.id, { lastActivityAtMs: now });
       const systemMessage = await addSystemMessage(room, `${displayName} joined the party.`);
 
       return {
@@ -627,6 +662,7 @@ export function createRoomService({ db, config }) {
           id: room.id,
           roomCode: room.roomCode,
           inviteToken: room.inviteToken,
+          inviteUrl: resolveInviteUrl(room.inviteToken, origin),
           name: room.name,
           genre: room.genre,
           maxParticipants: config.maxRoomParticipants,
@@ -645,12 +681,13 @@ export function createRoomService({ db, config }) {
       throw new AppError(401, 'UNAUTHORIZED', 'Authentication token is required.');
     }
 
-    const room = await findRoomByIdentifier(inviteToken);
+    const [room, participant] = await Promise.all([
+      findRoomByIdentifier(inviteToken),
+      db.getParticipantByTokenHash(hashToken(participantToken))
+    ]);
     if (!room) {
       throw new AppError(404, 'ROOM_NOT_FOUND', 'Room not found or expired.');
     }
-
-    const participant = await db.getParticipantByTokenHash(hashToken(participantToken));
     if (!participant || participant.roomId !== room.id) {
       throw new AppError(401, 'INVALID_SESSION', 'Your session for this room is no longer valid.');
     }
@@ -782,8 +819,8 @@ export function createRoomService({ db, config }) {
     return serializeParticipant(updated);
   }
 
-  async function getRoomSnapshot(roomId, viewerParticipant = null) {
-    const room = await db.getRoomById(roomId);
+  async function getRoomSnapshot(roomId, viewerParticipant = null, { origin = '', preloadedRoom = null } = {}) {
+    const room = preloadedRoom || (await db.getRoomById(roomId));
     if (!room) {
       throw new AppError(404, 'ROOM_NOT_FOUND', 'Room not found.');
     }
@@ -800,7 +837,7 @@ export function createRoomService({ db, config }) {
         id: room.id,
         roomCode: room.roomCode,
         inviteToken: room.inviteToken,
-        inviteUrl: `${config.clientOrigin}/room/${room.inviteToken}`,
+        inviteUrl: resolveInviteUrl(room.inviteToken, origin),
         name: room.name,
         genre: room.genre,
         sceneVariant: room.sceneVariant || 'rose-moon',
@@ -818,7 +855,7 @@ export function createRoomService({ db, config }) {
     };
   }
 
-  async function markParticipantOnline(participantId, socketId) {
+  async function markParticipantOnline(participantId, socketId, existingParticipant = null) {
     clearDisconnectTimer(participantId);
     let tabs = participantSockets.get(participantId);
     if (!tabs) {
@@ -830,16 +867,18 @@ export function createRoomService({ db, config }) {
       tabs.add(socketId);
     }
 
-    const prev = await db.getParticipantById(participantId);
+    const prev = existingParticipant || (await db.getParticipantById(participantId));
     const wasReconnecting = prev?.connectionState === 'reconnecting';
     const now = Date.now();
-    const updated = await db.updateParticipant(participantId, {
-      connectionState: 'online',
-      socketId: socketId || prev?.socketId || null,
-      disconnectedAtMs: null,
-      lastSeenAtMs: now
-    });
-    await db.updateRoom(updated.roomId, { lastActivityAtMs: now });
+    const [updated] = await Promise.all([
+      db.updateParticipant(participantId, {
+        connectionState: 'online',
+        socketId: socketId || prev?.socketId || null,
+        disconnectedAtMs: null,
+        lastSeenAtMs: now
+      }),
+      db.updateRoom(prev.roomId, { lastActivityAtMs: now })
+    ]);
     return {
       participant: updated,
       tabCount: tabs.size,
@@ -1458,26 +1497,44 @@ export function createRoomService({ db, config }) {
     });
   }
 
-  async function addUserChatMessage(room, participant, rawBody) {
+  async function addUserChatMessage(room, participant, rawBody, rawClientMessageId = null) {
     const body = sanitizeChatMessage(rawBody);
     if (!body) {
       throw new AppError(400, 'EMPTY_MESSAGE', 'Message cannot be empty.');
     }
 
+    const clientMessageId =
+      typeof rawClientMessageId === 'string' && rawClientMessageId.trim().length >= 4
+        ? rawClientMessageId.trim().slice(0, 80)
+        : null;
+    const dedupKey = clientMessageId ? `chat:${participant.id}:${clientMessageId}` : null;
+    if (dedupKey) {
+      const cached = getCachedAction(room.id, dedupKey);
+      if (cached) {
+        return { message: cached, deduplicated: true };
+      }
+    }
+
     const now = Date.now();
-    const msg = await db.addChatMessage({
-      id: generateId(),
-      roomId: room.id,
-      participantId: participant.id,
-      senderName: participant.displayName,
-      senderRole: participant.role,
-      type: 'user',
-      body,
-      genreAtSend: room.genre,
-      createdAtMs: now
-    });
-    await db.updateRoom(room.id, { lastActivityAtMs: now });
-    return serializeMessage(msg);
+    const [msg] = await Promise.all([
+      db.addChatMessage({
+        id: generateId(),
+        roomId: room.id,
+        participantId: participant.id,
+        senderName: participant.displayName,
+        senderRole: participant.role,
+        type: 'user',
+        body,
+        genreAtSend: room.genre,
+        createdAtMs: now
+      }),
+      db.updateRoom(room.id, { lastActivityAtMs: now })
+    ]);
+    const serialized = serializeMessage(msg);
+    if (dedupKey) {
+      rememberAction(room.id, dedupKey, serialized);
+    }
+    return { message: serialized, deduplicated: false };
   }
 
   async function getExcludedVideoIdsForRecs(room) {

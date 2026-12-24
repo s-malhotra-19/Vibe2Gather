@@ -17,8 +17,11 @@ import { AppError } from './utils/validation.js';
 
 export async function createAppServer(config, options = {}) {
   const db = options.db || (await createDatabase(config));
-  // On server restart, nobody has an active socket yet
-  await db.markAllParticipantsReconnecting(Date.now());
+  // Only reset online participants on a true standalone server restart,
+  // NEVER on serverless cold starts (which would mark active users as reconnecting).
+  if (!process.env.VERCEL && !options.skipMarkReconnecting) {
+    await db.markAllParticipantsReconnecting(Date.now());
+  }
 
   const app = express();
   app.set('trust proxy', 1);

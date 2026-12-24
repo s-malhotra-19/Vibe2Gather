@@ -1,6 +1,7 @@
 import { getBrowserClientId } from './storage.js';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const DEFAULT_TIMEOUT_MS = 12000;
 
 export class ApiError extends Error {
   constructor(status, code, message) {
@@ -10,7 +11,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, { method = 'GET', body, token } = {}) {
+async function request(path, { method = 'GET', body, token, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
   const headers = {
     Accept: 'application/json',
     'X-Client-Id': getBrowserClientId()
@@ -22,15 +23,24 @@ async function request(path, { method = 'GET', body, token } = {}) {
     headers['X-Participant-Token'] = token;
   }
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
   let res;
   try {
     res = await fetch(`${API_BASE}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal
     });
-  } catch {
-    throw new ApiError(0, 'NETWORK_ERROR', 'Unable to reach SyncSound server. Check your connection.');
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new ApiError(408, 'REQUEST_TIMEOUT', 'Server took too long to respond. Please try again.');
+    }
+    throw new ApiError(0, 'NETWORK_ERROR', 'Unable to reach server. Check your connection.');
+  } finally {
+    clearTimeout(timer);
   }
 
   let data = null;
@@ -59,13 +69,25 @@ export const api = {
     }),
   lookupRoom: (identifier) =>
     request(`/api/rooms/lookup/${encodeURIComponent(identifier)}`),
-  joinRoom: (inviteToken, displayName) =>
+  joinRoom: (inviteToken, displayName, existingParticipantToken = '') =>
     request(`/api/rooms/${encodeURIComponent(inviteToken)}/join`, {
       method: 'POST',
-      body: { displayName, clientId: getBrowserClientId() }
+      token: existingParticipantToken || undefined,
+      body: {
+        displayName,
+        clientId: getBrowserClientId(),
+        existingParticipantToken: existingParticipantToken || undefined
+      }
     }),
   getRoomState: (inviteToken, token) =>
     request(`/api/rooms/${encodeURIComponent(inviteToken)}/state`, { token }),
+  sendChatMessage: (inviteToken, token, body, clientMessageId) =>
+    request(`/api/rooms/${encodeURIComponent(inviteToken)}/chat`, {
+      method: 'POST',
+      token,
+      body: { body, clientMessageId },
+      timeoutMs: 10000
+    }),
   leaveRoom: (inviteToken, token) =>
     request(`/api/rooms/${encodeURIComponent(inviteToken)}/leave`, { method: 'POST', token }),
   searchYouTube: (inviteToken, token, query) =>

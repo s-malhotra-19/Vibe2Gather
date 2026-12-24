@@ -1,4 +1,5 @@
 import { createSocketRateLimiter } from '../middleware/rateLimit.js';
+import { serializeParticipant } from '../services/roomService.js';
 import { AppError, validateGenreInput } from '../utils/validation.js';
 
 const ALLOWED_REACTIONS = new Set([
@@ -124,7 +125,7 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
         );
 
         const { participant: updatedParticipant, cameBackOnline } =
-          await roomService.markParticipantOnline(participant.id, socket.id);
+          await roomService.markParticipantOnline(participant.id, socket.id, participant);
 
         session = {
           roomId: room.id,
@@ -139,7 +140,14 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
           await socket.join(`${room.inviteToken}:host`);
         }
 
-        const snapshot = await roomService.getRoomSnapshot(room.id, updatedParticipant);
+        const origin = (() => {
+          const raw = socket.handshake?.headers?.origin || '';
+          return /^https?:\/\//i.test(raw) ? raw.replace(/\/$/, '') : '';
+        })();
+        const snapshot = await roomService.getRoomSnapshot(room.id, updatedParticipant, {
+          origin,
+          preloadedRoom: room
+        });
 
         if (cameBackOnline) {
           socket.to(room.inviteToken).emit('participant-updated', {
@@ -591,9 +599,16 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
         if (!checkChatLimit(session.participantId)) {
           throw new AppError(429, 'CHAT_RATE_LIMITED', 'Sending messages too fast. Pause a moment.');
         }
-        const message = await roomService.addUserChatMessage(room, participant, payload.body);
-        io.to(room.inviteToken).emit('chat-message', { message });
-        replyAck(ack, { ok: true, message });
+        const { message, deduplicated } = await roomService.addUserChatMessage(
+          room,
+          participant,
+          payload.body,
+          payload.clientMessageId || null
+        );
+        if (!deduplicated) {
+          io.to(room.inviteToken).emit('chat-message', { message });
+        }
+        replyAck(ack, { ok: true, message, deduplicated });
       } catch (err) {
         replyAck(ack, formatError(err));
       }
@@ -631,16 +646,7 @@ export function attachSocketHandlers({ io, roomService, recommendationService })
         const updated = await roomService.markParticipantDisconnected(participantId, socket.id);
         if (updated) {
           io.to(inviteToken).emit('participant-updated', {
-            participant: {
-              id: updated.id,
-              displayName: updated.displayName,
-              role: updated.role,
-              avatarColor: updated.avatarColor,
-              connectionState: updated.connectionState,
-              playerState: updated.playerState,
-              joinedAtMs: updated.joinedAtMs,
-              disconnectedAtMs: updated.disconnectedAtMs || null
-            }
+            participant: serializeParticipant(updated)
           });
         }
       } catch {
